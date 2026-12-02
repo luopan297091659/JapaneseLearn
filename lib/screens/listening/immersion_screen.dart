@@ -1,7 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:video_thumbnail/video_thumbnail.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import '../../config/app_config.dart';
 import '../../services/api_service.dart';
 
 class ImmersionScreen extends StatefulWidget {
@@ -92,11 +96,16 @@ class _ImmersionScreenState extends State<ImmersionScreen> {
   }
 
   void _openVideo(Map<String, dynamic> video) {
-    final embedUrl = video['embedUrl'] as String? ?? '';
-    final title = video['title'] as String? ?? '';
-    final platform = video['platform'] as String? ?? '';
+    final embedUrl = (video['embedUrl'] ?? video['embed_url'] ?? video['audio_url'] ?? video['audioUrl'] ?? '').toString().trim();
+    final title = (video['title'] ?? '').toString();
+    final platform = (video['platform'] ?? '').toString();
 
-    if (embedUrl.isEmpty) return;
+    if (embedUrl.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('视频地址为空，请下拉刷新后重试')),
+      );
+      return;
+    }
 
     String playerUrl;
     if (platform == 'bilibili') {
@@ -112,12 +121,15 @@ class _ImmersionScreenState extends State<ImmersionScreen> {
           ? 'https://m.youtube.com/watch?v=$videoId'
           : embedUrl;
     } else {
-      playerUrl = embedUrl;
+      playerUrl = embedUrl.startsWith('/')
+          ? '${AppConfig.serverRoot}$embedUrl'
+          : embedUrl;
     }
 
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..loadRequest(Uri.parse(playerUrl));
+      ..setBackgroundColor(Colors.black)
+      ..setMediaPlaybackRequiresUserGesture(false);
 
     setState(() {
       _playingTitle = title;
@@ -125,6 +137,21 @@ class _ImmersionScreenState extends State<ImmersionScreen> {
       _playingPlatform = platform;
       _webController = controller;
     });
+
+    if (platform == 'local') {
+      final safeUrl = playerUrl
+          .replaceAll('&', '&amp;')
+          .replaceAll('"', '&quot;')
+          .replaceAll('<', '&lt;');
+      controller.loadHtmlString(
+        '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">'
+        '<style>html,body{margin:0;width:100%;height:100%;background:#000}video{width:100%;height:100%;object-fit:contain}</style>'
+        '</head><body><video src="$safeUrl" controls autoplay playsinline></video></body></html>',
+        baseUrl: AppConfig.serverRoot,
+      );
+    } else {
+      controller.loadRequest(Uri.parse(playerUrl));
+    }
   }
 
   void _closePlayer() {
@@ -503,6 +530,7 @@ class _ImmersionScreenState extends State<ImmersionScreen> {
     final thumbnail = (video['thumbnail'] as String? ?? '').replaceFirst('http://', 'https://');
     final channelName = video['channelName'] as String? ?? '';
     final platform = video['platform'] as String? ?? '';
+    final mediaUrl = (video['embedUrl'] ?? video['embed_url'] ?? video['audio_url'] ?? video['audioUrl'] ?? '').toString();
     final channelScope = video['channelScope'] as String? ?? 'public';
     final date = video['publishedAt'] as String? ?? '';
     final dateStr = date.isNotEmpty ? DateTime.tryParse(date)?.toLocal().toString().substring(0, 10) ?? '' : '';
@@ -528,7 +556,13 @@ class _ImmersionScreenState extends State<ImmersionScreen> {
                   return Stack(
                     fit: StackFit.expand,
                     children: [
-                      thumbnail.isNotEmpty
+                      platform == 'local' && mediaUrl.isNotEmpty
+                          ? _Mp4Thumbnail(
+                              videoUrl: mediaUrl.startsWith('/')
+                                  ? '${AppConfig.serverRoot}$mediaUrl'
+                                  : mediaUrl,
+                            )
+                          : thumbnail.isNotEmpty
                           ? CachedNetworkImage(
                               imageUrl: thumbnail,
                               fit: BoxFit.cover,
@@ -601,7 +635,11 @@ class _ImmersionScreenState extends State<ImmersionScreen> {
                   Row(
                     children: [
                       Text(
-                        platform == 'youtube' ? '▶️' : '📺',
+                        platform == 'youtube'
+                            ? '▶️'
+                            : platform == 'local'
+                                ? '🎬'
+                                : '📺',
                         style: const TextStyle(fontSize: 10),
                       ),
                       const SizedBox(width: 3),
@@ -623,6 +661,67 @@ class _ImmersionScreenState extends State<ImmersionScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _Mp4Thumbnail extends StatefulWidget {
+  final String videoUrl;
+
+  const _Mp4Thumbnail({required this.videoUrl});
+
+  @override
+  State<_Mp4Thumbnail> createState() => _Mp4ThumbnailState();
+}
+
+class _Mp4ThumbnailState extends State<_Mp4Thumbnail> {
+  static final Map<String, Future<Uint8List?>> _thumbnailCache = {};
+  late Future<Uint8List?> _thumbnailFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _thumbnailFuture = _getThumbnail(widget.videoUrl);
+  }
+
+  @override
+  void didUpdateWidget(covariant _Mp4Thumbnail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.videoUrl != widget.videoUrl) {
+      _thumbnailFuture = _getThumbnail(widget.videoUrl);
+    }
+  }
+
+  Future<Uint8List?> _getThumbnail(String url) {
+    return _thumbnailCache.putIfAbsent(url, () async {
+      try {
+        return await VideoThumbnail.thumbnailData(
+          video: Uri.encodeFull(url),
+          imageFormat: ImageFormat.JPEG,
+          maxWidth: 480,
+          timeMs: 500,
+          quality: 75,
+        );
+      } catch (_) {
+        return null;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List?>(
+      future: _thumbnailFuture,
+      builder: (context, snapshot) {
+        final bytes = snapshot.data;
+        if (bytes != null && bytes.isNotEmpty) {
+          return Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true);
+        }
+        return Container(
+          color: Colors.grey[900],
+          child: const Icon(Icons.play_circle_outline, color: Colors.white54, size: 32),
+        );
+      },
     );
   }
 }

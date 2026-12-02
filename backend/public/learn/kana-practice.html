@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>平假名读音自测：15题分类练习与错题反馈｜言旅 Kotabi</title>
+  <meta name="description" content="免费平假名读音练习。15题固定覆盖清音、浊音、半浊音、拗音、长音和促音，完成后查看每道错题的解释与复习建议。无需注册。">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <link rel="canonical" href="https://kotabi.top/learn/kana-practice.html">
+  <link rel="icon" href="/home/app_icon.png">
+  <link rel="stylesheet" href="/learn/article.css">
+  <link rel="stylesheet" href="/site-particles.css">
+  <script src="/site-particles.js" defer></script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"平假名辨认练习","url":"https://kotabi.top/learn/kana-practice.html","isPartOf":{"@type":"WebSite","name":"言旅 Kotabi","url":"https://kotabi.top/"}}</script>
+  <meta name="google-adsense-account" content="ca-pub-5858977826294206">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5858977826294206" crossorigin="anonymous"></script>
+  <style>
+    .practice-panel{padding:28px;background:#fff;border:1px solid var(--line);border-radius:18px;margin:26px 0 34px}
+    .practice-top{display:flex;justify-content:space-between;gap:12px;align-items:center;color:var(--muted);font-size:13px}
+    .progress-track{height:8px;background:#eee9df;border-radius:99px;margin:14px 0 28px;overflow:hidden}
+    .progress-track span{display:block;height:100%;width:0;background:var(--green);transition:width .2s}
+    .question{text-align:center;padding:12px 0 24px}
+    .question-label{font-size:13px;color:var(--muted)}
+    .kana{font:700 clamp(72px,15vw,112px)/1.2 "Noto Sans JP","Yu Gothic",sans-serif;color:var(--ink);margin:14px 0 22px}
+    .choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:520px;margin:0 auto}
+    .choice,.next-button,.restart-button{font:inherit;font-size:18px;font-weight:700;border:1px solid var(--line);border-radius:11px;padding:13px;background:#fff;color:var(--ink);cursor:pointer}
+    .choice:hover:not(:disabled),.choice:focus-visible{border-color:var(--green);outline:2px solid transparent;background:#f4f7f2}
+    .choice:disabled{cursor:default;opacity:1}
+    .choice.correct{background:#e7f2e8;border-color:#4e845c;color:#245433}
+    .choice.incorrect{background:#fbebe7;border-color:#c9634c;color:#8b3524}
+    .feedback{min-height:52px;margin:18px 0 0;text-align:center;color:var(--muted)}
+    .next-button,.restart-button{display:block;margin:10px auto 0;padding:11px 24px;background:var(--green);color:#fff;border:0;font-size:15px}
+    .next-button:disabled{opacity:.45;cursor:not-allowed}
+    .result{text-align:center;padding:16px 0}
+    .result-score{font:700 48px var(--serif);color:var(--green)}
+    .missed-list{text-align:left;padding-left:22px}
+    .missed-list li{margin:8px 0;color:#39463f}
+    .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    @media(max-width:520px){.practice-panel{padding:18px 14px}.choice{font-size:16px}}
+  </style>
+</head>
+<body>
+  <nav><a class="brand" href="/">言旅 <span>Kotabi</span></a><a href="/learn">学习指南</a><a href="/tools">工具箱</a><a href="/jlpt">JLPT 题库</a><a href="/app">开始学习</a></nav>
+  <header class="article-hero"><div class="hero-inner"><div class="breadcrumb"><a href="/learn">学习指南</a> / 假名练习</div><div class="kicker">PRACTICE · FREE</div><h1>平假名读音掌握得怎样？完成 15 题分类自测</h1><p class="standfirst">按顺序背表容易产生“看着眼熟”的感觉。本练习从六类题目中按固定比例抽题，检查清音、浊音、半浊音、拗音、长音和促音；完成后可查看逐题解释与复习建议。</p><div class="byline"><span>适合：已接触平假名的初学者</span><span>无需注册</span><span>结果仅显示在本页，不会保存到账号</span></div></div></header>
+  <main class="article-layout"><aside class="toc"><b>练习说明</b><a href="#practice">开始 15 题练习</a><a href="#interpret">怎样看结果</a><a href="#next">下一步练什么</a></aside><article>
+    <section id="practice"><h2>开始练习</h2><p>看见平假名或包含特殊音的短词后选择读音。每轮固定包含 4 题清音、2 题浊音、1 题半浊音、3 题拗音、3 题长音和 2 题促音；具体题目与选项每次都会打乱。先凭记忆作答，再看逐题解释。</p>
+      <div class="practice-panel" id="practicePanel">
+        <div class="practice-top"><span id="questionCount">准备就绪 · 共 15 题</span><span id="scoreCount">正确 0</span></div>
+        <div class="progress-track" aria-label="练习进度"><span id="progressBar"></span></div>
+        <div id="questionArea" class="question" aria-live="polite"><div class="question-label">准备好后开始。建议先不要查表。</div><div class="kana" aria-hidden="true">あ</div><button class="next-button" id="startButton" type="button">开始练习</button></div>
+        <p id="liveFeedback" class="feedback" role="status" aria-live="polite"></p>
+      </div>
+      <p><b>练习范围：</b>本轮检查“看到平假名或短词能否回忆读音”，并通过长音、促音题检查特殊音节。它不测听力、手写、单词意思或片假名，所以高分不代表已经掌握全部假名技能。</p>
+    </section>
+    <section id="interpret"><h2>怎样看这次结果</h2><div class="grid"><div class="card"><b>14–15 题正确</b>本轮达到约 90% 正确率。进入短词朗读，继续留意长音和促音的节拍。</div><div class="card"><b>10–13 题正确</b>基础正在建立。把错题与相似假名混合练习，隔一段时间再测。</div><div class="card"><b>0–9 题正确</b>先回到分组学习。一次复习 5–10 个假名，能随机读出后再增加新内容。</div><div class="card"><b>即使满分也要记住</b>选择题有猜中的可能。再用遮住选项的方式口头认读，确认能主动回忆。</div></div><p>分数只是本轮题目的结果，不是考试等级或能力认证。题目顺序和选项会变化；如果某个假名反复错，优先把它和易混项放在一起对比。</p></section>
+    <section id="next"><h2>按错题类型安排下一次练习</h2><ul class="checklist"><li><b>清音混淆：</b>把相似字形并排，例如「さ／き」「ぬ／め」，先说出区别，再随机抽读。</li><li><b>浊音混淆：</b>成对读「か／が」「た／だ」，留意是否听见声带振动差异。</li><li><b>拗音读散：</b>把「きゃ」作为一拍读，再与「きや」两拍对比。</li><li><b>促音或长音不稳：</b>在词语里打拍子练节奏；只认单字无法检查这一部分。</li></ul><p>短练习可每天做一轮，也可以隔天再测。若连续两轮错在同几项，回到<a href="/learn/kana-two-week-plan.html">五十音两周计划</a>中的易混字形和特殊音部分练习。</p></section>
+    <div class="related"><h2>继续学习</h2><div class="related-links"><a href="/learn">零基础完整学习指南 →</a><a href="/learn/kana-two-week-plan.html">五十音两周计划 →</a><a href="/learn/srs-review-method.html">SRS 间隔复习 →</a><a href="/app">进入言旅学习平台 →</a></div></div>
+    <div class="correction">发现题目、读音或说明有误？请发邮件至 <a href="mailto:kotabi@163.com">kotabi@163.com</a>，并注明页面名称与题目。</div>
+  </article></main>
+  <footer>© 2026 言旅 Kotabi · <a href="/about">关于我们</a> · <a href="/editorial-policy">编辑规范</a> · <a href="/app/privacy.html">隐私政策</a></footer>
+  <script>
+    (() => {
+      const groups = [
+        { label: '清音', count: 4, items: [
+          ['あ','a','清音「あ」读作 a。'],['き','ki','清音「き」读作 ki。'],['し','shi','「し」常用罗马字写作 shi。'],['つ','tsu','「つ」常用罗马字写作 tsu。'],['ふ','fu','「ふ」常用罗马字写作 fu。'],['を','o','现代日语中「を」作助词时通常读作 o。'],['ね','ne','清音「ね」读作 ne。']
+        ]},
+        { label: '浊音', count: 2, items: [
+          ['が','ga','浊音「が」读作 ga，与「か」对比练习。'],['じ','ji','「じ」通常读作 ji。'],['ず','zu','浊音「ず」读作 zu。'],['で','de','浊音「で」读作 de。'],['ば','ba','浊音「ば」读作 ba。']
+        ]},
+        { label: '半浊音', count: 1, items: [
+          ['ぱ','pa','半浊音「ぱ」读作 pa。'],['ぷ','pu','半浊音「ぷ」读作 pu。'],['ぽ','po','半浊音「ぽ」读作 po。']
+        ]},
+        { label: '拗音', count: 3, items: [
+          ['きゃ','kya','「きゃ」是拗音组合，通常作为一拍。'],['しゅ','shu','「しゅ」读作 shu，是拗音组合。'],['ちょ','cho','「ちょ」读作 cho，是拗音组合。'],['りゃ','rya','「りゃ」是拗音组合，通常作为一拍。'],['みょ','myo','「みょ」读作 myo，是拗音组合。']
+        ]},
+        { label: '长音', count: 3, items: [
+          ['きょう','kyou','「きょう」中的「きょ」是拗音，「う」在这里表示长音。'],['おばあさん','obaasan','「おばあさん」中的「ばあ」含长音，读音不能省略这一拍。'],['おおきい','ookii','「おおきい」中有两处长音，读音不能缩短。'],['ゆうびん','yuubin','「ゆうびん」中的「ゆう」含长音。'],['せんせい','sensei','「せんせい」中的「せい」通常读成长音。']
+        ]},
+        { label: '促音', count: 2, items: [
+          ['きって','kitte','「きって」中的小写「っ」表示促音，读音中有短暂停顿。'],['きっぷ','kippu','「きっぷ」中的小写「っ」表示促音，随后辅音读得紧促。'],['がっこう','gakkou','「がっこう」包含促音「っ」，读音中要保留停顿。'],['ざっし','zasshi','「ざっし」包含促音「っ」，不能把停顿省略。']
+        ]}
+      ];
+      const readings = ['a','i','u','e','o','ka','ki','ku','ke','ko','sa','shi','su','se','so','ta','chi','tsu','te','to','na','ni','nu','ne','no','ha','hi','fu','he','ho','ma','mi','mu','me','mo','ya','yu','yo','ra','ri','ru','re','ro','wa','n','ga','gi','gu','ge','go','ji','zu','de','do','ba','bi','bu','be','bo','pa','pi','pu','pe','po','kya','kyu','kyo','sha','shu','sho','cha','chu','cho','rya','ryu','ryo','myo','kyou','obaasan','ookii','yuubin','sensei','kitte','kippu','gakkou','zasshi'];
+      const panel = document.getElementById('practicePanel');
+      const area = document.getElementById('questionArea');
+      const count = document.getElementById('questionCount');
+      const score = document.getElementById('scoreCount');
+      const progress = document.getElementById('progressBar');
+      const feedback = document.getElementById('liveFeedback');
+      let questions = [], index = 0, correct = 0, missed = [], answered = false;
+      const shuffle = items => [...items].sort(() => Math.random() - 0.5);
+      function start() {
+        const bank = groups.flatMap(group => shuffle(group.items).slice(0, group.count).map(([kana, answer, explanation]) => ({ kana, answer, explanation, category: group.label })));
+        questions = shuffle(bank).map(item => {
+          const choices = shuffle([item.answer, ...shuffle(readings.filter(reading => reading !== item.answer)).slice(0, 3)]);
+          return { ...item, choices };
+        });
+        index = 0; correct = 0; missed = []; answered = false;
+        score.textContent = '正确 0'; feedback.textContent = '';
+        renderQuestion();
+      }
+      function renderQuestion() {
+        const q = questions[index];
+        count.textContent = `第 ${index + 1} / ${questions.length} 题`;
+        progress.style.width = `${(index / questions.length) * 100}%`;
+        area.innerHTML = `<div class="question-label">${q.category} · 这个假名或短词对应哪个读音？</div><div class="kana" aria-label="假名 ${q.kana}">${q.kana}</div><div class="choices">${q.choices.map(choice => `<button class="choice" type="button" data-choice="${choice}">${choice}</button>`).join('')}</div><button class="next-button" id="nextButton" type="button" disabled>${index === questions.length - 1 ? '查看结果' : '下一题'}</button>`;
+        area.querySelectorAll('.choice').forEach(button => button.addEventListener('click', () => answer(button, q)));
+        area.querySelector('#nextButton').addEventListener('click', () => { if (!answered) return; index += 1; index < questions.length ? renderQuestion() : renderResult(); });
+      }
+      function answer(button, q) {
+        if (answered) return;
+        answered = true;
+        const chosen = button.dataset.choice;
+        area.querySelectorAll('.choice').forEach(option => {
+          option.disabled = true;
+          if (option.dataset.choice === q.answer) option.classList.add('correct');
+        });
+        if (chosen === q.answer) { correct += 1; feedback.textContent = `答对了。${q.explanation}`; }
+        else { button.classList.add('incorrect'); missed.push(q); feedback.textContent = `正确答案：${q.answer}。${q.explanation}`; }
+        score.textContent = `正确 ${correct}`;
+        area.querySelector('#nextButton').disabled = false;
+      }
+      function renderResult() {
+        progress.style.width = '100%'; count.textContent = '本轮完成';
+        const message = correct >= 14 ? '本轮达到约 90% 正确率。试着转到短词和无选项回忆。' : correct >= 10 ? '基础正在建立，建议先复习错题再重测。' : '回到分组练习，把每次的新内容减到少量。';
+        const missedMarkup = missed.length ? `<h3>本轮需要复习</h3><ul class="missed-list">${missed.map(q => `<li><b>${q.kana}</b> → ${q.answer}：${q.explanation}</li>`).join('')}</ul>` : '<p>本轮没有错题。再试一次无选项口头认读，确认不是靠排除选项答对。</p>';
+        area.innerHTML = `<div class="result"><div class="question-label">15 题完成</div><div class="result-score">${correct} / 15</div><p>${message}</p>${missedMarkup}<button class="restart-button" id="restartButton" type="button">再练一轮</button></div>`;
+        feedback.textContent = '结果只在当前页面展示，不会上传或写入账号。';
+        area.querySelector('#restartButton').addEventListener('click', start);
+      }
+      document.getElementById('startButton').addEventListener('click', start);
+    })();
+  </script>
+</body>
+</html>

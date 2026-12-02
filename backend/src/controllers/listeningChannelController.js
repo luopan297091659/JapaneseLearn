@@ -12,7 +12,7 @@
 const https = require('https');
 const http = require('http');
 const { Op } = require('sequelize');
-const { ListeningChannel } = require('../models');
+const { ListeningChannel, ListeningTrack } = require('../models');
 const logger = require('../utils/logger');
 
 const CACHE_TTL = 3 * 60 * 60 * 1000; // 3 小时缓存
@@ -383,6 +383,33 @@ async function listChannels(req, res) {
           hasMore = true;
         }
       }
+    }
+
+    // 将听力管理中的 MP4 素材追加到频道视频之后，不改变原有频道内容和顺序。
+    const tracks = await ListeningTrack.findAll({
+      attributes: ['id', 'title', 'title_zh', 'audio_url', 'jlpt_level', 'category', 'createdAt'],
+      order: [['createdAt', 'DESC']],
+    });
+    const seenTrackUrls = new Set();
+    for (const track of tracks) {
+      const videoUrl = String(track.audio_url || '').trim();
+      if (!/\.mp4(?:$|[?#])/i.test(videoUrl)) continue;
+
+      const normalizedUrl = videoUrl.split(/[?#]/, 1)[0].toLowerCase();
+      if (seenTrackUrls.has(normalizedUrl)) continue;
+      seenTrackUrls.add(normalizedUrl);
+
+      allVideos.push({
+        videoId: `track:${track.id}`,
+        title: track.title_zh || track.title,
+        thumbnail: '',
+        publishedAt: track.createdAt || '',
+        platform: 'local',
+        embedUrl: videoUrl,
+        channelName: [track.jlpt_level, track.category].filter(Boolean).join(' · ') || '听力素材',
+        channelId: null,
+        channelScope: 'public',
+      });
     }
 
     // 分页

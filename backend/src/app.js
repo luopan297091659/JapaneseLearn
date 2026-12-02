@@ -109,7 +109,7 @@ app.use('/membership', (_req, res, next) => {
 app.use('/app', (_req, res, next) => {
   res.setHeader(
     'Content-Security-Policy',
-    "default-src 'self'; script-src 'self' 'unsafe-inline'; script-src-attr 'unsafe-inline'; style-src 'self' https: 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' https: data:; media-src 'self' blob: https:; connect-src 'self'; frame-src https://www.youtube.com https://player.bilibili.com"
+    "default-src 'self'; script-src 'self' 'unsafe-inline'; script-src-attr 'unsafe-inline'; style-src 'self' https: 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' https: data:; media-src 'self' blob: https:; connect-src 'self'; frame-src 'self' https://www.youtube.com https://player.bilibili.com"
   );
   next();
 });
