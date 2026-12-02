@@ -2,7 +2,11 @@ const { NewsArticle, NewsFavorite, NhkNewsCache } = require('../models');
 const { Op } = require('sequelize');
 const https = require('https');
 const http  = require('http');
-const { fetchNhkMetadata, buildArticleUrl } = require('../utils/nhkScraper');
+const {
+  fetchNhkMetadata,
+  fetchNhkArticleImage,
+  buildArticleUrl,
+} = require('../utils/nhkScraper');
 
 // ── 简易 HTTP GET（返回 Promise<string>）──────────────────────────────────
 function httpGet(url, timeout = 8000) {
@@ -227,6 +231,14 @@ async function nhkList(req, res) {
   }
 }
 
+async function cacheNhkArticleImage(article, image) {
+  try {
+    await article.update({ image_url: image });
+  } catch (err) {
+    console.warn(`[NHK] Failed to cache cover for ${article.nhk_id}: ${err.message}`);
+  }
+}
+
 // ── NHK 历史新闻（分页）──────────────────────────────────────────────
 async function nhkHistory(req, res) {
   const { category, page = 1, limit = 20 } = req.query;
@@ -248,6 +260,13 @@ async function nhkHistory(req, res) {
       offset,
       order: [['published_at', 'DESC']],
     });
+    for (let i = 0; i < rows.length; i += 5) {
+      await Promise.all(rows.slice(i, i + 5).map(async (row) => {
+        if (row.image_url) return;
+        const image = await fetchNhkArticleImage(row.nhk_id);
+        if (image) await cacheNhkArticleImage(row, image);
+      }));
+    }
     const data = rows.map(r => ({
       id: /^https?:\/\//i.test(r.nhk_id)
         ? (r.link.match(/\/(?:na\/)?(nd-[a-z\d]+|na-k\d+)/i)?.[1]?.replace(/^na-/, '') || r.nhk_id)
@@ -289,6 +308,10 @@ async function nhkArticle(req, res) {
 
   // 1) 如果缓存有数据且 body 足够长（已有完整内容），立即返回
   if (cached && cached.body && cached.body.length > 200) {
+    if (!cached.image_url) {
+      const image = await fetchNhkArticleImage(rawId);
+      if (image) await cacheNhkArticleImage(cached, image);
+    }
     return res.json({
       id: rawId,
       title: cached.title || '',
@@ -306,11 +329,15 @@ async function nhkArticle(req, res) {
     // 有缓存但 body 不够长，用 API 数据补充
     const bestDesc = (meta?.description && meta.description.length > (cached.description || '').length)
       ? meta.description : (cached.description || '');
+    const image = meta?.image || cached.image_url || await fetchNhkArticleImage(rawId) || '';
+    if (image && image !== cached.image_url) {
+      await cacheNhkArticleImage(cached, image);
+    }
     const result = {
       id: rawId,
       title: meta?.title || cached.title || '',
       description: bestDesc,
-      image: meta?.image || cached.image_url || '',
+      image,
       body: cached.body || bestDesc,
       link: articleLink,
     };

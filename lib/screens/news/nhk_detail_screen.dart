@@ -7,6 +7,7 @@ import '../../utils/tts_helper.dart';
 import 'package:go_router/go_router.dart';
 import '../../services/api_service.dart';
 import '../../models/models.dart';
+import '../../widgets/news_cover_image.dart';
 import 'nhk_webview_screen.dart';
 
 class NhkDetailScreen extends StatefulWidget {
@@ -21,6 +22,7 @@ class _NhkDetailScreenState extends State<NhkDetailScreen> {
   String _body = '';
   String _translation = '';
   String _articleLink = '';
+  String? _imageUrl;
   bool _loading = true;
   bool _translating = false;
   bool _showTranslation = false;
@@ -55,6 +57,9 @@ class _NhkDetailScreenState extends State<NhkDetailScreen> {
       setState(() {
         _body = data['body'] ?? '';
         _articleLink = data['link'] ?? '';
+        _imageUrl = (data['imageUrl']?.isNotEmpty ?? false)
+            ? data['imageUrl']
+            : widget.article?.imageUrl;
         _loading = false;
       });
     } catch (_) {
@@ -110,6 +115,7 @@ class _NhkDetailScreenState extends State<NhkDetailScreen> {
           newsId: widget.newsId,
           title: title.isNotEmpty ? title : 'NHK Easy News',
           description: widget.article?.body ?? _plainText(_body),
+          imageUrl: _imageUrl ?? widget.article?.imageUrl,
           source: 'NHK',
           publishedAt: widget.article?.publishedAt,
         );
@@ -253,15 +259,10 @@ class _NhkDetailScreenState extends State<NhkDetailScreen> {
               : ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    // 图片
-                    if (widget.article?.imageUrl != null &&
-                        widget.article!.imageUrl!.isNotEmpty)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.network(widget.article!.imageUrl!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const SizedBox()),
-                      ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: NewsCoverImage(imageUrl: _imageUrl, height: 210),
+                    ),
                     const SizedBox(height: 12),
                     // 来源 + 日期
                     Row(children: [

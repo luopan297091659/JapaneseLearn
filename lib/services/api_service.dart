@@ -1185,7 +1185,7 @@ class ApiService {
     }
   }
 
-  /// 获取 NHK 文章详情（body + link）
+  /// 获取 NHK 文章详情（body + link + cover image）
   Future<Map<String, String>> getNhkArticleDetail(String articleId) async {
     if (articleId.isEmpty) return {'body': '', 'link': ''};
     try {
@@ -1193,6 +1193,10 @@ class ApiService {
       return {
         'body': (res.data['body'] as String?) ?? '',
         'link': (res.data['link'] as String?) ?? '',
+        'imageUrl': (res.data['image'] as String?) ??
+            (res.data['image_url'] as String?) ??
+            (res.data['imageUrl'] as String?) ??
+            '',
       };
     } catch (_) {
       return {'body': '', 'link': ''};

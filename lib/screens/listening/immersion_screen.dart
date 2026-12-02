@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -531,6 +532,67 @@ class _ImmersionScreenState extends State<ImmersionScreen> {
     );
   }
 
+  Widget _buildThumbnailFallback(String title, {required bool isLocal}) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF173B57), Color(0xFF276B70), Color(0xFF6A9C88)],
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            top: -30,
+            right: 2,
+            child: Text(
+              isLocal ? 'あ' : '耳',
+              style: TextStyle(
+                fontSize: 106,
+                height: 1,
+                color: Colors.white.withValues(alpha: 0.12),
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          Positioned(
+            left: 8,
+            right: 8,
+            bottom: 7,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  isLocal ? '日本語 · 短文' : '磨耳朵',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.8),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  title.isEmpty ? '日本語リスニング' : title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildVideoCard(Map<String, dynamic> video) {
     final title = video['title'] as String? ?? '';
     final thumbnail = (video['thumbnail'] as String? ?? '').replaceFirst('http://', 'https://');
@@ -567,21 +629,19 @@ class _ImmersionScreenState extends State<ImmersionScreen> {
                               videoUrl: mediaUrl.startsWith('/')
                                   ? '${AppConfig.serverRoot}$mediaUrl'
                                   : mediaUrl,
+                              fallbackBuilder: () =>
+                                  _buildThumbnailFallback(title, isLocal: true),
                             )
                           : thumbnail.isNotEmpty
                               ? CachedNetworkImage(
                                   imageUrl: thumbnail,
                                   fit: BoxFit.cover,
-                                  placeholder: (_, __) => Container(color: Colors.grey[900]),
-                                  errorWidget: (_, __, ___) => Container(
-                                    color: Colors.grey[900],
-                                    child: const Icon(Icons.play_circle_outline, color: Colors.white54, size: 32),
-                                  ),
+                                  placeholder: (_, __) =>
+                                      _buildThumbnailFallback(title, isLocal: false),
+                                  errorWidget: (_, __, ___) =>
+                                      _buildThumbnailFallback(title, isLocal: false),
                                 )
-                              : Container(
-                                  color: Colors.grey[900],
-                                  child: const Icon(Icons.play_circle_outline, color: Colors.white54, size: 32),
-                                ),
+                              : _buildThumbnailFallback(title, isLocal: false),
                       // 转载标识
                       if (platform == 'bilibili')
                         Positioned(
@@ -673,8 +733,12 @@ class _ImmersionScreenState extends State<ImmersionScreen> {
 
 class _Mp4Thumbnail extends StatefulWidget {
   final String videoUrl;
+  final Widget Function() fallbackBuilder;
 
-  const _Mp4Thumbnail({required this.videoUrl});
+  const _Mp4Thumbnail({
+    required this.videoUrl,
+    required this.fallbackBuilder,
+  });
 
   @override
   State<_Mp4Thumbnail> createState() => _Mp4ThumbnailState();
@@ -698,20 +762,62 @@ class _Mp4ThumbnailState extends State<_Mp4Thumbnail> {
     }
   }
 
-  Future<Uint8List?> _getThumbnail(String url) {
-    return _thumbnailCache.putIfAbsent(url, () async {
+  Future<bool> _isNearlyBlack(Uint8List bytes) async {
+    final codec = await ui.instantiateImageCodec(
+      bytes,
+      targetWidth: 24,
+      targetHeight: 24,
+    );
+    try {
+      final frame = await codec.getNextFrame();
       try {
-        return await FcNativeVideoThumbnail().saveThumbnailToBytes(
+        final pixels = await frame.image.toByteData(
+          format: ui.ImageByteFormat.rawRgba,
+        );
+        if (pixels == null || pixels.lengthInBytes == 0) return false;
+        var brightness = 0;
+        for (var i = 0; i < pixels.lengthInBytes; i += 4) {
+          brightness +=
+              pixels.getUint8(i) + pixels.getUint8(i + 1) + pixels.getUint8(i + 2);
+        }
+        return brightness / (pixels.lengthInBytes ~/ 4) < 24;
+      } finally {
+        frame.image.dispose();
+      }
+    } finally {
+      codec.dispose();
+    }
+  }
+
+  Future<Uint8List?> _getThumbnail(String url) {
+    final cached = _thumbnailCache[url];
+    if (cached != null) return cached;
+
+    final future = () async {
+      try {
+        final bytes = await FcNativeVideoThumbnail().saveThumbnailToBytes(
           srcFile: url,
           srcFileUri: true,
           width: 480,
           height: 480,
-          at: FcVideoThumbnailTime(500, FcVideoThumbnailTimeUnit.milliseconds),
+          at: FcVideoThumbnailTime(1500, FcVideoThumbnailTimeUnit.milliseconds),
           quality: 75,
         );
+        if (bytes == null || bytes.isEmpty) return null;
+        try {
+          if (await _isNearlyBlack(bytes)) return null;
+        } catch (_) {
+          // Keep the frame if brightness inspection is unsupported by the device.
+        }
+        return bytes;
       } catch (_) {
         return null;
       }
+    }();
+    _thumbnailCache[url] = future;
+    return future.then((bytes) {
+      if (bytes == null || bytes.isEmpty) _thumbnailCache.remove(url);
+      return bytes;
     });
   }
 
@@ -724,10 +830,7 @@ class _Mp4ThumbnailState extends State<_Mp4Thumbnail> {
         if (bytes != null && bytes.isNotEmpty) {
           return Image.memory(bytes, fit: BoxFit.cover, gaplessPlayback: true);
         }
-        return Container(
-          color: Colors.grey[900],
-          child: const Icon(Icons.play_circle_outline, color: Colors.white54, size: 32),
-        );
+        return widget.fallbackBuilder();
       },
     );
   }

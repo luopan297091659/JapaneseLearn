@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../services/api_service.dart';
 import '../../models/models.dart';
 import '../../widgets/audio_player_widget.dart';
+import '../../widgets/news_cover_image.dart';
 
 class NewsDetailScreen extends StatefulWidget {
   final String id;
@@ -93,8 +94,7 @@ class _NewsDetailScreenState extends State<NewsDetailScreen> {
                     if (_article!.imageUrl != null)
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: Image.network(_article!.imageUrl!, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const SizedBox()),
+                        child: NewsCoverImage(imageUrl: _article!.imageUrl, height: 210),
                       ),
                     const SizedBox(height: 16),
                     // Difficulty badge

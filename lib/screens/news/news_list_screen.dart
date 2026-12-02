@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../services/api_service.dart';
 import '../../models/models.dart';
+import '../../widgets/news_cover_image.dart';
 
 class NewsListScreen extends StatefulWidget {
   const NewsListScreen({super.key});
@@ -232,9 +233,7 @@ class _NhkNewsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (article.imageUrl != null && article.imageUrl!.isNotEmpty)
-              Image.network(article.imageUrl!, height: 160, width: double.infinity, fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox()),
+            NewsCoverImage(imageUrl: article.imageUrl, height: 160),
             Padding(
               padding: const EdgeInsets.all(12),
               child: Column(
@@ -291,9 +290,8 @@ class _FavNewsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (fav.imageUrl != null && fav.imageUrl!.isNotEmpty)
-              Image.network(fav.imageUrl!, height: 160, width: double.infinity, fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox()),
+            if (isNhk || (fav.imageUrl != null && fav.imageUrl!.isNotEmpty))
+              NewsCoverImage(imageUrl: fav.imageUrl, height: 160),
             Padding(
               padding: const EdgeInsets.all(12),
               child: Column(

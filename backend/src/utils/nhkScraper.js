@@ -64,6 +64,26 @@ async function fetchNhkMetadata(articleId) {
   }
 }
 
+async function fetchNhkArticleImage(articleId) {
+  if (!/^(?:\d{8}-[a-zA-Z0-9]+|k\d+|nd-[a-zA-Z0-9]+)$/i.test(articleId)) {
+    return null;
+  }
+
+  try {
+    const html = await httpGet(buildArticleUrl(articleId));
+    const metaTag = html.match(
+      /<meta\b(?=[^>]*\bproperty=["']og:image["'])[^>]*>/i,
+    )?.[0];
+    const image = metaTag?.match(/\bcontent=["']([^"']+)["']/i)?.[1]
+      ?.replace(/&amp;/g, '&');
+    if (!image) return null;
+    return image.startsWith('//') ? `https:${image}` : image;
+  } catch (err) {
+    console.warn(`[NHK] Failed to fetch cover for ${articleId}: ${err.message}`);
+    return null;
+  }
+}
+
 /**
  * 根据文章 ID 构造 NHK 文章 URL（旧格式，会重定向到新站）
  */
@@ -77,5 +97,6 @@ function buildArticleUrl(articleId) {
 
 module.exports = {
   fetchNhkMetadata,
+  fetchNhkArticleImage,
   buildArticleUrl,
 };
