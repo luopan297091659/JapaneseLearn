@@ -563,19 +563,19 @@ class _ImmersionScreenState extends State<ImmersionScreen> {
                                   : mediaUrl,
                             )
                           : thumbnail.isNotEmpty
-                          ? CachedNetworkImage(
-                              imageUrl: thumbnail,
-                              fit: BoxFit.cover,
-                              placeholder: (_, __) => Container(color: Colors.grey[900]),
-                              errorWidget: (_, __, ___) => Container(
-                                color: Colors.grey[900],
-                                child: const Icon(Icons.play_circle_outline, color: Colors.white54, size: 32),
-                              ),
-                            )
-                          : Container(
-                              color: Colors.grey[900],
-                              child: const Icon(Icons.play_circle_outline, color: Colors.white54, size: 32),
-                            ),
+                              ? CachedNetworkImage(
+                                  imageUrl: thumbnail,
+                                  fit: BoxFit.cover,
+                                  placeholder: (_, __) => Container(color: Colors.grey[900]),
+                                  errorWidget: (_, __, ___) => Container(
+                                    color: Colors.grey[900],
+                                    child: const Icon(Icons.play_circle_outline, color: Colors.white54, size: 32),
+                                  ),
+                                )
+                              : Container(
+                                  color: Colors.grey[900],
+                                  child: const Icon(Icons.play_circle_outline, color: Colors.white54, size: 32),
+                                ),
                       // 转载标识
                       if (platform == 'bilibili')
                         Positioned(
