@@ -3,8 +3,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:video_thumbnail/video_thumbnail.dart';
+import 'package:fc_native_video_thumbnail/fc_native_video_thumbnail.dart';
+import 'package:fc_native_video_thumbnail/fc_native_video_thumbnail_platform_interface.dart'
+    show FcVideoThumbnailTime, FcVideoThumbnailTimeUnit;
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 import '../../config/app_config.dart';
 import '../../services/api_service.dart';
 
@@ -95,7 +98,7 @@ class _ImmersionScreenState extends State<ImmersionScreen> {
     await _loadVideos(forceRefresh: true);
   }
 
-  void _openVideo(Map<String, dynamic> video) {
+  Future<void> _openVideo(Map<String, dynamic> video) async {
     final embedUrl = (video['embedUrl'] ?? video['embed_url'] ?? video['audio_url'] ?? video['audioUrl'] ?? '').toString().trim();
     final title = (video['title'] ?? '').toString();
     final platform = (video['platform'] ?? '').toString();
@@ -128,8 +131,11 @@ class _ImmersionScreenState extends State<ImmersionScreen> {
 
     final controller = WebViewController()
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(Colors.black)
-      ..setMediaPlaybackRequiresUserGesture(false);
+      ..setBackgroundColor(Colors.black);
+    final platformController = controller.platform;
+    if (platformController is AndroidWebViewController) {
+      await platformController.setMediaPlaybackRequiresUserGesture(false);
+    }
 
     setState(() {
       _playingTitle = title;
@@ -695,11 +701,12 @@ class _Mp4ThumbnailState extends State<_Mp4Thumbnail> {
   Future<Uint8List?> _getThumbnail(String url) {
     return _thumbnailCache.putIfAbsent(url, () async {
       try {
-        return await VideoThumbnail.thumbnailData(
-          video: Uri.encodeFull(url),
-          imageFormat: ImageFormat.JPEG,
-          maxWidth: 480,
-          timeMs: 500,
+        return await FcNativeVideoThumbnail().saveThumbnailToBytes(
+          srcFile: url,
+          srcFileUri: true,
+          width: 480,
+          height: 480,
+          at: FcVideoThumbnailTime(500, FcVideoThumbnailTimeUnit.milliseconds),
           quality: 75,
         );
       } catch (_) {
