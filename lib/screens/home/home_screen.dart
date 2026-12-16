@@ -253,6 +253,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _trialDialogHandledThisSession = false;
   bool _firstGuideHandledThisSession = false;
   bool _checkingAppUpdate = false;
+  final ScrollController _homeScrollController = ScrollController();
+  final ValueNotifier<double> _headerActionOffset = ValueNotifier(32);
 
   // 常用功能自定义列表（最多6个）
   List<String> _favFeatureIds = List.from(_defaultFeatureIds);
@@ -275,6 +277,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _homeScrollController.addListener(_updateHeaderActionOffset);
     _loadCachedUser();
     _loadFavFeatures();
     _loadFeatureToggles();
@@ -394,8 +397,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// [fromCache] true = 先用缓存立即渲染，后台同步刷新；false = 强制刷新
   @override
   void dispose() {
+    _homeScrollController
+      ..removeListener(_updateHeaderActionOffset)
+      ..dispose();
+    _headerActionOffset.dispose();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  void _updateHeaderActionOffset() {
+    final collapsedBy = _homeScrollController.offset.clamp(0.0, 64.0);
+    _headerActionOffset.value = 32 - collapsedBy / 2;
   }
 
   @override
@@ -1156,6 +1168,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     Widget body = RefreshIndicator(
       onRefresh: () => _loadAll(fromCache: false),
       child: CustomScrollView(
+        controller: _homeScrollController,
         slivers: [
           // ── App Bar ────────────────────────────────────────────
           _buildSliverHeader(cs, totalXp, streakDays, todayXp),
@@ -1302,8 +1315,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               _refreshUnreadNotif();
             }
           },
-          child: Container(
-            margin: const EdgeInsets.only(right: 12),
+          child: ValueListenableBuilder<double>(
+            valueListenable: _headerActionOffset,
+            builder: (context, verticalOffset, child) => Container(
+              margin: const EdgeInsets.only(right: 12),
+              transform: Matrix4.translationValues(0, verticalOffset, 0),
+              child: child,
+            ),
             child: SizedBox(
               height: 52,
               child: Column(
