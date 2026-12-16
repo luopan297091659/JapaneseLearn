@@ -8,6 +8,7 @@ const ALLOWED_TOOLS = new Set([
   'kokoro-tts',
   'jlpt-mock-exam',
   'jlpt-papers',
+  'media-downloader',
   'tools-home',
 ]);
 const ALLOWED_ACTIONS = new Set(['open', 'generate', 'export', 'play', 'click', 'download']);

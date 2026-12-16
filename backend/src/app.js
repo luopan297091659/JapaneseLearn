@@ -250,6 +250,7 @@ app.get('/tools', (req, res) => res.sendFile(path.join(__dirname, '../public/too
 app.get('/tools/screenshot-generator', (req, res) => res.sendFile(path.join(__dirname, '../public/tools/screenshot-generator/index.html')));
 app.get('/tools/kokoro-tts', (req, res) => res.sendFile(path.join(__dirname, '../public/tools/kokoro-tts/index.html')));
 app.get('/tools/jlpt-mock-exam', (req, res) => res.sendFile(path.join(__dirname, '../public/tools/jlpt-mock-exam/index.html')));
+app.get('/tools/media-downloader', (req, res) => res.sendFile(path.join(__dirname, '../public/tools/media-downloader/index.html')));
 
 // API Routes
 app.use('/api/v1/auth', authRoutes);
@@ -281,6 +282,7 @@ app.use('/api/v1/payment', paymentRoutes);
 app.use('/api/v1/jlpt-exams', jlptExamRoutes);
 app.use('/api/v1/jlpt-resources', jlptResourceRoutes);
 app.use('/api/v1/tools', require('./routes/tools'));
+app.use('/api/v1/media-download', require('./routes/mediaDownload'));
 app.use('/api/v1/shared-vocab', sharedVocabRoutes);
 
 // 公开接口：支持渠道

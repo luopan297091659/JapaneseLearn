@@ -2298,7 +2298,7 @@ async function renderAppManage(appKey) {
             </select>
           </div>
           <div class="form-row" style="flex:1;min-width:160px">
-            <label>版本号 <span id="app-version-tip" style="font-weight:400;color:#94a3b8">Android 必填</span></label>
+            <label>版本号 <span id="app-version-tip" style="font-weight:400;color:#94a3b8">必填</span></label>
             <input id="app-version" name="version" placeholder="如 1.0.0" />
           </div>
           <div class="form-row" id="app-file-row" style="flex:2;min-width:220px">
@@ -2349,9 +2349,9 @@ async function renderAppManage(appKey) {
     linkRow.style.display = isIos ? '' : 'none';
     fileInput.required = !isIos;
     linkInput.required = isIos;
-    versionInput.required = !isIos;
-    versionInput.placeholder = isIos ? '可留空' : '如 1.0.0';
-    versionTip.textContent = isIos ? 'iOS 可留空' : 'Android 必填';
+    versionInput.required = true;
+    versionInput.placeholder = '如 1.0.0';
+    versionTip.textContent = '必填';
   }
 
   platformSelect.addEventListener('change', syncAppFormMode);

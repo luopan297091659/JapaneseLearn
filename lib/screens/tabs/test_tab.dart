@@ -270,7 +270,19 @@ class _TestTabState extends State<TestTab> {
     return Scaffold(
       backgroundColor: cs.surfaceContainerLowest,
       appBar: AppBar(
+        toolbarHeight: 120,
         title: const Text('测试', style: TextStyle(fontWeight: FontWeight.w800)),
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: sakuraVisual
+                  ? const [Color(0xFFD85F87), Color(0xFFF4B8C8)]
+                  : [cs.primary, cs.secondary],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
         backgroundColor: cs.primary,
         foregroundColor: Colors.white,
         elevation: 0,

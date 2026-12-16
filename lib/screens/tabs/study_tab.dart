@@ -216,7 +216,19 @@ class _StudyTabState extends State<StudyTab> {
     return Scaffold(
       backgroundColor: cs.surfaceContainerLowest,
       appBar: AppBar(
+        toolbarHeight: 120,
         title: const Text('学习', style: TextStyle(fontWeight: FontWeight.w800)),
+        flexibleSpace: Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: sakuraVisual
+                  ? const [Color(0xFFD85F87), Color(0xFFF4B8C8)]
+                  : [cs.primary, cs.secondary],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+          ),
+        ),
         backgroundColor: cs.primary,
         foregroundColor: Colors.white,
         elevation: 0,

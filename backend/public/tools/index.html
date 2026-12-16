@@ -332,6 +332,17 @@ body { background:var(--paper); color:var(--ink); }
         <button class="tool-btn" onclick="goTool('/tools/jlpt-mock-exam')">开始测验 →</button>
       </div>
 
+      <div class="tool-card">
+        <div class="tool-icon">⬇️</div>
+        <h3>视频 URL 下载</h3>
+        <p>粘贴 YouTube 或哔哩哔哩公开视频链接，按可用画质与格式单独保存视频、音频或字幕。</p>
+        <div class="tool-tags">
+          <span class="tool-tag tool-tag-free">免费</span>
+          <span class="tool-tag tool-tag-beta">YouTube · Bilibili</span>
+        </div>
+        <button class="tool-btn" onclick="goTool('/tools/media-downloader')">打开下载工具 →</button>
+      </div>
+
       <!-- Coming soon -->
       <div class="tool-card coming-soon">
         <div class="tool-icon">🔤</div>
@@ -597,7 +608,7 @@ function goTool(path) {
   if (!currentUser) { showAuthModal(); return; }
   trackToolUse(
     path.includes('screenshot') ? 'screenshot-generator' :
-    (path.includes('kokoro') ? 'kokoro-tts' : (path.includes('jlpt-mock-exam') ? 'jlpt-mock-exam' : 'tools-home')),
+    (path.includes('kokoro') ? 'kokoro-tts' : (path.includes('jlpt-mock-exam') ? 'jlpt-mock-exam' : (path.includes('media-downloader') ? 'media-downloader' : 'tools-home'))),
     'click'
   );
   location.href = path;

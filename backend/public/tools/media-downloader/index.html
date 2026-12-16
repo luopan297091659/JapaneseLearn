@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>视频 URL 下载 — 言旅 Kotabi</title>
+<link rel="icon" type="image/png" href="/home/app_icon.png">
+<style>
+:root{--paper:#f7f2e8;--ink:#15221d;--muted:#647069;--red:#d94f3d;--green:#244f3d;--line:rgba(21,34,29,.13)}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6}
+nav{height:68px;display:flex;align-items:center;padding:0 max(20px,calc((100vw - 960px)/2));border-bottom:1px solid var(--line)}nav a{color:var(--ink);text-decoration:none;font-weight:800}nav .back{margin-left:auto;color:var(--muted);font-size:14px}
+main{max-width:760px;margin:54px auto;padding:0 20px 64px}.eyebrow{color:var(--red);font-size:12px;font-weight:900;letter-spacing:.12em;text-transform:uppercase}h1{font-size:clamp(28px,5vw,42px);line-height:1.2;margin:8px 0 12px}.intro{color:var(--muted);margin:0 0 26px}
+.panel{background:#fffdf8;border:1px solid var(--line);border-radius:20px;padding:clamp(20px,5vw,36px);box-shadow:0 12px 36px rgba(21,34,29,.07)}label{display:block;font-weight:800;font-size:14px;margin-bottom:8px}input,select{width:100%;height:50px;padding:0 13px;border:1px solid var(--line);border-radius:11px;background:#fff;font:inherit;font-size:14px;outline:none}input:focus,select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(36,79,61,.12)}.url-row{display:flex;gap:10px}.url-row input{flex:1;min-width:0}.url-row button{flex:0 0 130px;margin:0}button{height:50px;border:0;border-radius:11px;background:var(--ink);color:white;font:inherit;font-weight:800;cursor:pointer}button:hover{background:var(--green)}button:disabled{opacity:.55;cursor:wait}.field{margin-top:20px}.field[hidden]{display:none}.select-hint{font-size:12px;color:var(--muted);margin-top:6px}.download-button{width:100%;margin-top:24px}.hint{font-size:13px;color:var(--muted);margin-top:15px}.status{min-height:25px;margin-top:15px;font-size:14px;font-weight:700}.status.error{color:#b42318}.status.success{color:#18794e}.login{display:none;margin-top:14px;color:var(--red);font-weight:700}.login.show{display:block}.platforms{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}.platforms span{padding:5px 11px;border-radius:20px;background:#edf1eb;color:var(--green);font-size:12px;font-weight:800}footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+@media(max-width:560px){nav{height:60px;padding:0 15px}main{margin:32px auto}.url-row{display:block}.url-row button{width:100%;margin-top:10px}}
+</style>
+</head>
+<body>
+<nav><a href="/tools">言旅 Kotabi · 学习工具</a><a class="back" href="/tools">返回工具箱</a></nav>
+<main>
+  <div class="eyebrow">Media downloader</div>
+  <h1>视频 URL 下载</h1>
+  <p class="intro">粘贴公开视频链接，读取可用的视频画质、音频和字幕，再选择要保存的内容。</p>
+  <section class="panel">
+    <form id="downloadForm">
+      <label for="videoUrl">视频链接</label>
+      <div class="url-row">
+        <input id="videoUrl" type="url" required maxlength="2048" autocomplete="url" placeholder="YouTube 或 Bilibili 视频 URL">
+        <button id="loadButton" type="button">读取可用选项</button>
+      </div>
+      <div class="field" id="kindField" hidden>
+        <label for="kind">下载内容</label>
+        <select id="kind"><option value="video">视频</option><option value="audio">仅音频</option><option value="subtitle">字幕文件</option></select>
+      </div>
+      <div class="field" id="videoField" hidden>
+        <label for="videoFormat">视频格式与画质</label>
+        <select id="videoFormat"></select>
+        <div class="select-hint">列表显示平台为此视频提供的视频流；“含音频”表示此画质包含声音。</div>
+      </div>
+      <div class="field" id="audioField" hidden>
+        <label for="audioFormat">音频格式与码率</label>
+        <select id="audioFormat"></select>
+        <div class="select-hint">提供平台原始音频格式，不进行二次转码。</div>
+      </div>
+      <div class="field" id="subtitleField" hidden>
+        <label for="subtitleFormat">字幕语言与格式</label>
+        <select id="subtitleFormat"></select>
+      </div>
+      <button class="download-button" id="downloadButton" type="submit" disabled>下载到本地</button>
+    </form>
+    <p class="hint">文件通过连接流式传给浏览器并保存到你的设备，服务器不保存下载文件。仅下载你有权保存的内容。</p>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <a class="login" id="loginLink" href="/tools">请先登录后使用，返回工具箱登录</a>
+    <div class="platforms"><span>YouTube</span><span>Bilibili</span><span>视频画质</span><span>音频格式</span><span>字幕语言</span></div>
+  </section>
+</main>
+<footer>言旅 Kotabi · 日语学习工具</footer>
+<script>
+const form=document.getElementById('downloadForm');
+const urlInput=document.getElementById('videoUrl');
+const loadButton=document.getElementById('loadButton');
+const downloadButton=document.getElementById('downloadButton');
+const statusEl=document.getElementById('status');
+const loginLink=document.getElementById('loginLink');
+const kindSelect=document.getElementById('kind');
+let mediaInfo=null;
+function setStatus(message,type=''){statusEl.textContent=message;statusEl.className='status'+(type?' '+type:'')}
+function setBusy(busy){loadButton.disabled=busy;downloadButton.disabled=busy||!mediaInfo;loadButton.textContent=busy?'正在读取…':'读取可用选项';downloadButton.textContent=busy?'正在下载…':'下载到本地'}
+function headers(){const token=localStorage.getItem('kotabi_token');return token?{'Content-Type':'application/json','Authorization':'Bearer '+token}:null}
+function fillOptions(element,items,getValue,getLabel){element.replaceChildren();for(const item of items){const option=document.createElement('option');option.value=getValue(item);option.textContent=getLabel(item);element.appendChild(option)}}
+function updateKind(){
+  const kind=kindSelect.value;
+  document.getElementById('videoField').hidden=kind!=='video';
+  document.getElementById('audioField').hidden=kind!=='audio';
+  document.getElementById('subtitleField').hidden=kind!=='subtitle';
+  downloadButton.disabled=!mediaInfo;
+}
+async function readOptions(){
+  const requestHeaders=headers();
+  if(!requestHeaders){setStatus('请先登录后使用。','error');loginLink.classList.add('show');return}
+  if(!urlInput.value.trim()){urlInput.reportValidity();return}
+  mediaInfo=null;downloadButton.disabled=true;loadButton.disabled=true;loadButton.textContent='正在读取…';setStatus('正在读取视频格式与字幕信息…');loginLink.classList.remove('show');
+  try{
+    const response=await fetch('/api/v1/media-download/info',{method:'POST',headers:requestHeaders,body:JSON.stringify({url:urlInput.value.trim()})});
+    const data=await response.json();if(!response.ok){if(response.status===401)loginLink.classList.add('show');throw new Error(data.error||'读取失败')}
+    mediaInfo=data;
+    fillOptions(document.getElementById('videoFormat'),data.videos||[],x=>x.id,x=>x.label);
+    fillOptions(document.getElementById('audioFormat'),data.audios||[],x=>x.id,x=>x.label);
+    fillOptions(document.getElementById('subtitleFormat'),data.subtitles||[],x=>JSON.stringify([x.lang,x.ext]),x=>`${x.name} · ${x.ext.toUpperCase()}${x.automatic?' · 自动字幕':''}`);
+    document.getElementById('kindField').hidden=false;
+    kindSelect.value=(data.videos||[]).length?'video':(data.audios||[]).length?'audio':'subtitle';
+    kindSelect.options[0].disabled=!(data.videos||[]).length;
+    kindSelect.options[1].disabled=!(data.audios||[]).length;
+    kindSelect.options[2].disabled=!(data.subtitles||[]).length;
+    updateKind();
+    const counts=[`${(data.videos||[]).length} 种视频流`,`${(data.audios||[]).length} 种音频流`,`${(data.subtitles||[]).length} 条字幕`].join(' · ');
+    setStatus(`${data.title||'视频'}：${counts}`,'success');
+  }catch(error){setStatus(error.message||'读取失败，请重试。','error')}
+  finally{loadButton.disabled=false;loadButton.textContent='读取可用选项'}
+}
+function getFilename(disposition){
+  const utf8=disposition.match(/filename\*=UTF-8''([^;]+)/i);
+  if(utf8){try{return decodeURIComponent(utf8[1])}catch(_){}}
+  const simple=disposition.match(/filename="?([^";]+)"?/i);
+  return simple?simple[1]:'media-file';
+}
+loadButton.addEventListener('click',readOptions);
+kindSelect.addEventListener('change',updateKind);
+urlInput.addEventListener('input',()=>{mediaInfo=null;downloadButton.disabled=true;document.getElementById('kindField').hidden=true});
+form.addEventListener('submit',async event=>{
+  event.preventDefault();if(!mediaInfo)return;
+  const requestHeaders=headers();if(!requestHeaders){setStatus('请先登录后使用。','error');loginLink.classList.add('show');return}
+  const kind=kindSelect.value;const payload={url:urlInput.value.trim(),kind};
+  if(kind==='video')payload.formatId=document.getElementById('videoFormat').value;
+  if(kind==='audio')payload.formatId=document.getElementById('audioFormat').value;
+  if(kind==='subtitle'){const [lang,ext]=JSON.parse(document.getElementById('subtitleFormat').value);payload.lang=lang;payload.ext=ext}
+  setBusy(true);loginLink.classList.remove('show');setStatus('正在获取媒体并传送到本地浏览器，请保持页面打开…');
+  try{
+    const response=await fetch('/api/v1/media-download',{method:'POST',headers:requestHeaders,body:JSON.stringify(payload)});
+    if(!response.ok){let message='下载失败，请重试。';try{const data=await response.json();message=data.error||message}catch(_){}if(response.status===401)loginLink.classList.add('show');throw new Error(message)}
+    const blob=await response.blob();const objectUrl=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=objectUrl;anchor.download=getFilename(response.headers.get('content-disposition')||'');document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),60000);
+    setStatus('文件已保存到本地下载位置。','success');
+  }catch(error){setStatus(error.message||'下载失败，请稍后重试。','error')}
+  finally{setBusy(false)}
+});
+try{const h=headers();fetch('/api/v1/tools/track',{method:'POST',headers:h||{'Content-Type':'application/json'},body:JSON.stringify({tool_id:'media-downloader',action:'open'})}).catch(()=>{})}catch(_){}
+</script>
+</body>
+</html>

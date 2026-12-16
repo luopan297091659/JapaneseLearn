@@ -492,18 +492,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     if (_checkingUpdate) return;
     setState(() => _checkingUpdate = true);
     try {
+      final packageInfo = await PackageInfo.fromPlatform();
+      final currentVersion = packageInfo.version.trim();
+      if (_appVersion != currentVersion && mounted) {
+        setState(() => _appVersion = currentVersion);
+      }
       final latest = await apiService.getLatestPublishedAppRelease(
         platform: Platform.isAndroid ? 'android' : 'ios',
       );
       final latestVersion = latest['version'] as String? ?? '';
       final changelog = latest['changelog'] as String? ?? '';
       final rawDownloadUrl = latest['download_url'] as String? ?? '';
-      final downloadUrl = rawDownloadUrl.startsWith('http')
-          ? rawDownloadUrl
-          : '${AppConfig.serverRoot}$rawDownloadUrl';
-      final currentVersion = _appVersion.trim();
-      final needUpdate = latestVersion.isNotEmpty &&
-          compareVersions(currentVersion, latestVersion) < 0;
+      final rawFileUrl = latest['file_url'] as String? ?? '';
+      final preferredUrl = Platform.isIOS && rawFileUrl.startsWith('http')
+          ? rawFileUrl
+          : rawDownloadUrl;
+      final downloadUrl = preferredUrl.startsWith('http')
+          ? preferredUrl
+          : '${AppConfig.serverRoot}$preferredUrl';
+      if (latestVersion.isEmpty || !RegExp(r'\d').hasMatch(latestVersion)) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('最新版本信息不完整，暂时无法判断是否有更新'),
+        ));
+        return;
+      }
+      final needUpdate = compareVersions(currentVersion, latestVersion) < 0;
 
       if (!mounted) return;
 
@@ -543,23 +557,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                 onPressed: () => Navigator.pop(ctx), child: const Text('稍后再说')),
             FilledButton(
               onPressed: () async {
-                Uri? uri;
-                if (Platform.isIOS) {
-                  // 优先使用服务端返回的下载地址（App Store链接）
-                  if (downloadUrl.contains('apps.apple.com') ||
-                      downloadUrl.contains('itunes.apple.com')) {
-                    uri = Uri.parse(downloadUrl);
-                  }
-                } else {
-                  uri = Uri.parse(downloadUrl);
-                }
-                if (uri != null) {
-                  await launchUrl(uri, mode: LaunchMode.externalApplication);
-                } else {
+                final uri = Uri.tryParse(downloadUrl);
+                final launched = uri != null &&
+                    (uri.scheme == 'https' || uri.scheme == 'http') &&
+                    uri.host.isNotEmpty &&
+                    await launchUrl(uri, mode: LaunchMode.externalApplication);
+                if (!launched) {
                   if (ctx.mounted) {
-                    ScaffoldMessenger.of(ctx).showSnackBar(
-                      const SnackBar(content: Text('请在 App Store 中搜索「言旅」进行更新')),
-                    );
+                    ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(
+                        content: Text(Platform.isIOS
+                            ? '无法打开 App Store，请搜索「言旅」进行更新'
+                            : '无法打开下载链接，请稍后重试')));
                   }
                 }
                 if (ctx.mounted) Navigator.pop(ctx);

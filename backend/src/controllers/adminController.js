@@ -2366,6 +2366,7 @@ async function uploadApp(req, res) {
   if (!platform) return res.status(400).json({ error: '缺少平台' });
   const allowedPlatforms = ['android', 'ios', 'tokyo_android', 'tokyo_ios'];
   if (!allowedPlatforms.includes(platform)) return res.status(400).json({ error: '平台仅支持 android / ios / tokyo_android / tokyo_ios' });
+  if (!version) return res.status(400).json({ error: '缺少版本号，无法进行客户端更新检查' });
 
   let fileUrl = '';
   let releaseVersion = version;
@@ -2373,7 +2374,7 @@ async function uploadApp(req, res) {
   if (isIosPlatform && externalUrl) {
     if (!/^https?:\/\//i.test(externalUrl)) return res.status(400).json({ error: 'iOS 链接必须以 http:// 或 https:// 开头' });
     fileUrl = externalUrl;
-    releaseVersion = version || 'iOS';
+    releaseVersion = version;
   } else {
     if (!req.file) return res.status(400).json({ error: '未上传文件' });
     if (!version) return res.status(400).json({ error: '缺少版本号' });

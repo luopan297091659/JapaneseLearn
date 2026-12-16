@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../services/api_service.dart';
 import '../../services/sync_service.dart';
 import '../../services/membership_service.dart';
@@ -14,6 +16,7 @@ import '../../services/word_widget_service.dart';
 import '../../models/models.dart';
 import '../../l10n/app_localizations.dart';
 import '../../utils/japanese_text_utils.dart';
+import '../../utils/version_utils.dart';
 import '../../utils/tts_helper.dart';
 import '../../widgets/furigana_text.dart';
 import '../../config/app_config.dart';
@@ -249,6 +252,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _userLoading = true;
   bool _trialDialogHandledThisSession = false;
   bool _firstGuideHandledThisSession = false;
+  bool _checkingAppUpdate = false;
 
   // 常用功能自定义列表（最多6个）
   List<String> _favFeatureIds = List.from(_defaultFeatureIds);
@@ -277,8 +281,98 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _loadAll(fromCache: true);
     WidgetsBinding.instance
         .addPostFrameCallback((_) => _handleWidgetDeepLink());
+    if (Platform.isIOS) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        Future<void>.delayed(const Duration(seconds: 3), _checkIosAppUpdate);
+      });
+    }
     // 后台静默同步服务端内容版本
     Future.microtask(() => syncService.checkContentVersion());
+  }
+
+  Future<void> _checkIosAppUpdate() async {
+    if (!mounted || _checkingAppUpdate) return;
+    _checkingAppUpdate = true;
+    try {
+      final info = await PackageInfo.fromPlatform();
+      final latest = await apiService.getLatestPublishedAppRelease(
+        platform: 'ios',
+      );
+      final latestVersion = latest['version'] as String? ?? '';
+      if (latestVersion.isEmpty ||
+          compareVersions(info.version, latestVersion) >= 0 ||
+          !mounted) {
+        return;
+      }
+
+      final prefs = await SharedPreferences.getInstance();
+      final today = DateTime.now().toIso8601String().substring(0, 10);
+      if (prefs.getString('ios_update_prompted_version') == latestVersion &&
+          prefs.getString('ios_update_prompted_date') == today) {
+        return;
+      }
+      await prefs.setString('ios_update_prompted_version', latestVersion);
+      await prefs.setString('ios_update_prompted_date', today);
+      if (!mounted) return;
+
+      final changelog = latest['changelog'] as String? ?? '';
+      final rawDownloadUrl = latest['download_url'] as String? ?? '';
+      final rawFileUrl = latest['file_url'] as String? ?? '';
+      final storeUrl = rawFileUrl.startsWith('http')
+          ? rawFileUrl
+          : rawDownloadUrl.startsWith('http')
+              ? rawDownloadUrl
+              : '${AppConfig.serverRoot}$rawDownloadUrl';
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('发现新版本'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('当前版本：${info.version}'),
+              const SizedBox(height: 6),
+              Text('最新版本：$latestVersion'),
+              if (changelog.trim().isNotEmpty) ...[
+                const SizedBox(height: 14),
+                const Text('更新内容',
+                    style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Text(changelog,
+                    style: const TextStyle(fontSize: 13, height: 1.5)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('稍后提醒'),
+            ),
+            FilledButton(
+              onPressed: () async {
+                final uri = Uri.tryParse(storeUrl);
+                final launched = uri != null &&
+                    (uri.scheme == 'https' || uri.scheme == 'http') &&
+                    uri.host.isNotEmpty &&
+                    await launchUrl(uri, mode: LaunchMode.externalApplication);
+                if (!launched && dialogContext.mounted) {
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(
+                    const SnackBar(content: Text('请在 App Store 中搜索「言旅」进行更新')),
+                  );
+                }
+                if (dialogContext.mounted) Navigator.pop(dialogContext);
+              },
+              child: const Text('前往 App Store'),
+            ),
+          ],
+        ),
+      );
+    } catch (_) {
+      // 更新检查失败时不打断首页使用；用户仍可在个人页手动检查。
+    } finally {
+      _checkingAppUpdate = false;
+    }
   }
 
   /// 从本地缓存立即恢复用户数据，避免 UI 闪烁
@@ -1198,13 +1292,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       floating: false,
       pinned: true,
       backgroundColor: cs.primary,
-      title: Text(S.of(context).appTitle,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1.2,
-          )),
       actions: [
         GestureDetector(
           onTap: () async {
@@ -1345,7 +1432,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 16, 10),
+              padding: const EdgeInsets.fromLTRB(20, 4, 16, 34),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.end,
