@@ -32,6 +32,7 @@ class StudyPlanRunScreen extends StatefulWidget {
 
 class _StudyPlanRunScreenState extends State<StudyPlanRunScreen> {
   bool _loading = true;
+  bool _nextLoadFailed = false;
   String? _error;
 
   Map<String, dynamic>? _plan;
@@ -168,9 +169,10 @@ class _StudyPlanRunScreenState extends State<StudyPlanRunScreen> {
     }
   }
 
-  Future<void> _ensureCurrentLoaded() async {
-    if (_index >= _queue.length) return;
-    final item = _queue[_index];
+  Future<void> _ensureCurrentLoaded([int? index]) async {
+    final target = index ?? _index;
+    if (target >= _queue.length) return;
+    final item = _queue[target];
     final cardType = item['card_type']?.toString() ?? '';
     final refId = item['ref_id']?.toString() ?? '';
     if (refId.isEmpty) return;
@@ -241,17 +243,28 @@ class _StudyPlanRunScreenState extends State<StudyPlanRunScreen> {
         answer: answer,
       );
 
-      _index += 1;
-      if (_index < _queue.length) {
-        await _ensureCurrentLoaded();
+      final nextIndex = _index + 1;
+      var loadFailed = false;
+      if (nextIndex < _queue.length) {
+        try {
+          await _ensureCurrentLoaded(nextIndex);
+        } catch (_) {
+          loadFailed = true;
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _index = nextIndex;
+        _nextLoadFailed = loadFailed;
+        _submitting = false;
+      });
+      if (_index < _queue.length && !loadFailed) {
         final nextItem = _queue[_index];
         if (nextItem['card_type']?.toString() == 'vocabulary') {
           _playAudio(isExample: false, autoPlayExampleAfterWord: true);
         }
       }
 
-      if (!mounted) return;
-      setState(() => _submitting = false);
     } catch (e) {
       if (!mounted) return;
       setState(() => _submitting = false);
@@ -261,6 +274,19 @@ class _StudyPlanRunScreenState extends State<StudyPlanRunScreen> {
           content: Text('提交失败：$e'),
         ),
       );
+    }
+  }
+
+  Future<void> _retryCurrent() async {
+    if (_submitting) return;
+    setState(() => _submitting = true);
+    try {
+      await _ensureCurrentLoaded();
+      if (mounted) setState(() => _nextLoadFailed = false);
+    } catch (_) {
+      // Keep the retry view visible until the item can be loaded.
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
   }
 
@@ -325,7 +351,13 @@ class _StudyPlanRunScreenState extends State<StudyPlanRunScreen> {
       appBar: AppBar(
         title: Text('学习计划 · $planName'),
       ),
-      body: done
+      body: _nextLoadFailed
+          ? Center(child: FilledButton.icon(
+              onPressed: _submitting ? null : _retryCurrent,
+              icon: const Icon(Icons.refresh),
+              label: const Text('加载失败，重试'),
+            ))
+          : done
           ? _buildDoneView(context)
           : _buildRunView(context, completed: completed, total: total),
     );

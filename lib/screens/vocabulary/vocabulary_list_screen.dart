@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../widgets/retained_detail_content.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/api_service.dart';
@@ -112,6 +113,7 @@ class _VocabularyListScreenState extends State<VocabularyListScreen> {
         futures.add(apiService.getVocabularyIdsByLevel(_selectedLevel));
       }
       final results = await Future.wait(futures);
+      if (!mounted) return;
       final res = results[0] as Map<String, dynamic>;
       final newWords = res['data'] as List<VocabularyModel>;
       if (results.length > 1) {
@@ -131,7 +133,13 @@ class _VocabularyListScreenState extends State<VocabularyListScreen> {
         _loading = false;
       });
     } catch (_) {
+      if (!mounted) return;
       setState(() => _loading = false);
+      if (_words.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('单词列表加载失败，请重试')),
+        );
+      }
     }
   }
 
@@ -257,9 +265,9 @@ class _VocabularyListScreenState extends State<VocabularyListScreen> {
           ),
         ),
       ),
-      body: _loading
+      body: _loading && _words.isEmpty
           ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
+          : RetainedDetailContent(loading: _loading, child: RefreshIndicator(
               onRefresh: () => _loadWords(reset: true),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -323,7 +331,7 @@ class _VocabularyListScreenState extends State<VocabularyListScreen> {
                   ),
                 ],
               ),
-            ),
+            )),
     );
   }
 }

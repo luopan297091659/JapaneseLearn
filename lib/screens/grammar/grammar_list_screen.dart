@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../widgets/retained_detail_content.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../services/api_service.dart';
@@ -98,7 +99,7 @@ class _GrammarListScreenState extends State<GrammarListScreen> {
   }
 
   Future<void> _load() async {
-    setState(() { _loading = true; _page = 1; _lessons.clear(); _hasMore = true; });
+    setState(() { _loading = true; _page = 1; _hasMore = true; });
     try {
       final q = _searchCtrl.text.trim();
       final res = await apiService.getGrammarLessons(
@@ -111,6 +112,7 @@ class _GrammarListScreenState extends State<GrammarListScreen> {
       final data = res['data'] as List<GrammarLessonModel>;
       if (!mounted) return;
       setState(() {
+        _lessons.clear();
         _lessons.addAll(_sortCommonFirst(data));
         // 游客模式限刖10条
         if (guestService.isGuest && _lessons.length > 10) {
@@ -123,7 +125,15 @@ class _GrammarListScreenState extends State<GrammarListScreen> {
       });
       // 预加载第2页
       if (_hasMore) _prefetch(2);
-    } catch (_) { if (mounted) setState(() => _loading = false); }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      if (_lessons.isNotEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('语法列表加载失败，请重试')),
+        );
+      }
+    }
   }
 
   Future<void> _loadMore() async {
@@ -275,9 +285,9 @@ class _GrammarListScreenState extends State<GrammarListScreen> {
           ),
         ),
       ),
-      body: _loading
+      body: _loading && _lessons.isEmpty
           ? _buildSkeleton(cs)
-          : RefreshIndicator(
+          : RetainedDetailContent(loading: _loading, child: RefreshIndicator(
               onRefresh: _load,
               child: _lessons.isEmpty
                   ? ListView(
@@ -362,7 +372,7 @@ class _GrammarListScreenState extends State<GrammarListScreen> {
                         );
                       },
                     ),
-            ),
+            )),
     );
   }
 

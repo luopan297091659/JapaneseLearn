@@ -22,6 +22,7 @@ import '../../l10n/app_localizations.dart';
 import '../../providers/locale_provider.dart';
 import '../../providers/app_appearance_provider.dart';
 import '../../utils/tts_helper.dart';
+import '../../utils/automatic_study.dart';
 import '../../utils/version_utils.dart';
 import '../../services/plan_reminder_service.dart';
 import '../../services/ad_service.dart';
@@ -85,6 +86,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   bool? _notifOverride; // 乐观更新开关状态
   Map<String, bool> _permissions = {};
   double _slowSpeed = 0.5;
+  int _studyPlaybackCount = 1;
   String _appVersion = '';
   bool _checkingUpdate = false;
   Uint8List? _avatarBytes;
@@ -98,6 +100,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     _load();
     _checkPermissions();
     _loadSlowSpeed();
+    _loadStudyPlaybackCount();
     _loadAppVersion();
     _loadReminderTime();
   }
@@ -127,6 +130,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     final prefs = await SharedPreferences.getInstance();
     if (mounted)
       setState(() => _slowSpeed = prefs.getDouble('slow_speed') ?? 0.5);
+  }
+
+  Future<void> _loadStudyPlaybackCount() async {
+    final count = await StudyPlaybackSettings.read();
+    if (mounted) setState(() => _studyPlaybackCount = count);
   }
 
   Future<void> _setSlowSpeed(double v) async {
@@ -1526,6 +1534,28 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                             ),
                           ),
                         ],
+                        const Divider(height: 1, indent: 56),
+                        ListTile(
+                          leading: const Icon(Icons.repeat_rounded),
+                          title: const Text('自动学习播放次数'),
+                          subtitle: Row(
+                            children: [
+                              const Text('1次'),
+                              Expanded(
+                                child: Slider(
+                                  value: _studyPlaybackCount.toDouble(),
+                                  min: 1,
+                                  max: 10,
+                                  divisions: 9,
+                                  label: '$_studyPlaybackCount次',
+                                  onChanged: (v) => setState(() => _studyPlaybackCount = v.round()),
+                                  onChangeEnd: (v) => StudyPlaybackSettings.save(v.round()),
+                                ),
+                              ),
+                              Text('$_studyPlaybackCount次'),
+                            ],
+                          ),
+                        ),
                         const Divider(height: 1, indent: 56),
                         ListTile(
                           leading: Icon(Icons.slow_motion_video_rounded,

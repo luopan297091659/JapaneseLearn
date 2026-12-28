@@ -10,7 +10,10 @@ import '../../models/models.dart';
 import '../../utils/japanese_text_utils.dart';
 import '../../utils/tts_helper.dart';
 import '../../utils/audio_manager.dart';
+import '../../utils/automatic_study.dart';
 import '../../widgets/furigana_text.dart';
+import '../../widgets/retained_detail_content.dart';
+import '../../widgets/automatic_study_button.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../config/app_config.dart';
 import 'vocab_whiteboard_screen.dart';
@@ -20,11 +23,13 @@ import '../../utils/verb_conjugation.dart';
 class VocabularyDetailScreen extends StatefulWidget {
   final String id;
   final List<String>? wordIds;
+  final SrsStudySequence? sequence;
   final bool initialShowAnswer;
   const VocabularyDetailScreen({
     super.key,
     required this.id,
     this.wordIds,
+    this.sequence,
     this.initialShowAnswer = true,
   });
   @override
@@ -58,12 +63,54 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
   bool _examplePlaying = false;
   bool _wordLoading = false;
   bool _exampleLoading = false;
+  final _studyPlayer = AutomaticStudyPlayer();
+  bool _automatic = false;
+  int _studyRun = 0;
+  int _loadVersion = 0;
+
+  Future<void> _toggleAutomatic() async {
+    if (_automatic) {
+      ++_studyRun;
+      _studyPlayer.stop();
+      setState(() => _automatic = false);
+    } else {
+      setState(() {
+        _automatic = true;
+        _showAnswer = true;
+        _wordPlaying = _examplePlaying = _wordLoading = _exampleLoading = false;
+      });
+      await AudioManager.instance.stopAll();
+      if (!mounted || !_automatic) return;
+      _runAutomatic();
+    }
+  }
+
+  Future<void> _runAutomatic() async {
+    final word = _vocab;
+    if (!_automatic || _loading || word == null) return;
+    final run = ++_studyRun;
+    final count = await StudyPlaybackSettings.read();
+    if (!mounted || !_automatic || run != _studyRun) return;
+    await _studyPlayer.play(vocabularySpeech(word), count);
+    if (!mounted || !_automatic || run != _studyRun) return;
+    if (_hasNext) {
+      _goToWord(widget.wordIds![_currentIndex + 1]);
+    } else {
+      setState(() => _automatic = false);
+    }
+  }
   late final DateTime _screenOpenTime;
 
   @override
   void initState() {
     super.initState();
     _currentId = widget.id;
+    final initial = widget.sequence?.cards[widget.sequence!.index].content;
+    if (initial is VocabularyModel) {
+      _vocab = initial;
+      _loading = false;
+    }
+    _automatic = widget.sequence?.automatic ?? false;
     _showAnswer = widget.initialShowAnswer;
     _screenOpenTime = DateTime.now();
     _load();
@@ -139,6 +186,7 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
           completer.complete();
         }
       });
+      if (_automatic || !mounted) return;
       await TtsHelper.speakJapanese(tts, text);
       await completer.future;
     } catch (e) {
@@ -167,6 +215,7 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
     VocabularyExampleModel? example,
     bool autoPlayExampleAfterWord = false,
   }) async {
+    if (_automatic || !mounted) return;
     final v = _vocab;
     if (v == null) return;
     final url =
@@ -181,7 +230,7 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
       }
       if (text != null && text.isNotEmpty) {
         await _speakTts(text, isExample: isExample, slow: slow);
-        if (!isExample && autoPlayExampleAfterWord) {
+        if (!_automatic && !isExample && autoPlayExampleAfterWord) {
           final exampleAudioUrl = example?.audioUrl ?? v.exampleAudioUrl;
           if (exampleAudioUrl != null && exampleAudioUrl.isNotEmpty) {
             await _playAudio(
@@ -257,6 +306,7 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
         });
       }
 
+      if (_automatic || !mounted) return;
       await player.play();
       await _waitForPlaybackCompletion(player);
 
@@ -271,7 +321,7 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
         });
       }
 
-      if (!isExample && autoPlayExampleAfterWord) {
+      if (!_automatic && !isExample && autoPlayExampleAfterWord) {
         final exampleAudioUrl = example?.audioUrl ?? v.exampleAudioUrl;
         if (exampleAudioUrl != null && exampleAudioUrl.isNotEmpty) {
           await _playAudio(
@@ -308,6 +358,9 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
 
   @override
   void dispose() {
+    _automatic = false;
+    ++_studyRun;
+    _studyPlayer.dispose();
     final dur = DateTime.now().difference(_screenOpenTime).inSeconds;
     if (_vocab != null && dur > 2) {
       apiService.logActivity(
@@ -322,33 +375,56 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load([String? target]) async {
+    final version = ++_loadVersion;
+    final id = target ?? _currentId;
     try {
-      final vocab = await apiService.getVocabularyById(_currentId);
+      final vocab = await apiService.getVocabularyById(id);
+      if (!mounted || version != _loadVersion) return;
       if (mounted) {
         setState(() {
+          _currentId = id;
           _vocab = vocab;
           _loading = false;
+          if (target != null) {
+            _showAnswer = true;
+            _addedToSrs = false;
+            _srsCardId = null;
+            _srsRepetitions = 0;
+            _srsEaseFactor = 2.5;
+            _srsIntervalDays = 0;
+          }
         });
       }
       // 加载后自动播放单词发音，并在结束后继续播放例句发音
-      _playAudio(isExample: false, autoPlayExampleAfterWord: true);
+      if (_automatic) {
+        _runAutomatic();
+      } else {
+        _playAudio(isExample: false, autoPlayExampleAfterWord: true);
+      }
       // 异步查询 SRS 卡片状态
       _loadSrsCard();
     } catch (e) {
-      if (mounted) {
+      if (mounted && version == _loadVersion) {
         setState(() {
-          _error = '加载失败：$e';
+          _automatic = false;
+          if (_vocab == null) _error = '加载失败：$e';
           _loading = false;
         });
+        if (_vocab != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('切换失败，请重试')),
+          );
+        }
       }
     }
   }
 
   Future<void> _loadSrsCard() async {
+    final id = _currentId;
     try {
-      final card = await apiService.getSrsCardByRef(_currentId);
-      if (mounted) {
+      final card = await apiService.getSrsCardByRef(id);
+      if (mounted && id == _currentId) {
         setState(() {
           _srsCardId = card?['id']?.toString();
           _addedToSrs = card != null;
@@ -451,7 +527,7 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
   }
 
   // ── 上一个 / 下一个 ─────────────────────────────────────────────────
-  int get _currentIndex => widget.wordIds?.indexOf(_currentId) ?? -1;
+  int get _currentIndex => widget.sequence?.index ?? widget.wordIds?.indexOf(_currentId) ?? -1;
   bool get _hasPrev => widget.wordIds != null && _currentIndex > 0;
   bool get _hasNext =>
       widget.wordIds != null &&
@@ -459,25 +535,27 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
       _currentIndex < widget.wordIds!.length - 1;
 
   void _goToWord(String id) {
+    if (_loading) return;
+    ++_studyRun;
+    _studyPlayer.stop();
+    final sequence = widget.sequence;
+    if (sequence != null) {
+      final target = sequence.index + (_hasNext && widget.wordIds![sequence.index + 1] == id ? 1 : -1);
+      sequence.openNextRoute(context, target, automatic: _automatic);
+      return;
+    }
     // 停止所有音频播放
     AudioManager.instance.stopAll();
     _wordPlayer?.stop();
     _examplePlayer?.stop();
     _tts?.stop();
     setState(() {
-      _currentId = id;
       _loading = true;
       _error = null;
-      _showAnswer = true;
-      _addedToSrs = false;
-      _srsCardId = null;
-      _srsRepetitions = 0;
-      _srsEaseFactor = 2.5;
-      _srsIntervalDays = 0;
       _wordPlaying = false;
       _examplePlaying = false;
     });
-    _load();
+    _load(id);
   }
 
   @override
@@ -493,6 +571,10 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
               context.canPop() ? context.pop() : context.go('/vocabulary'),
         ),
         actions: [
+          AutomaticStudyButton(
+            active: _automatic,
+            onPressed: _vocab == null || _loading ? null : _toggleAutomatic,
+          ),
           // ── 白板练习按钮 ────────────────────────────────────────────
           if (_vocab != null)
             IconButton(
@@ -511,9 +593,9 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
             ),
 
           if (_vocab != null && !_addedToSrs)
-            TextButton.icon(
+            IconButton(
               icon: const Icon(Icons.add_card),
-              label: const Text('加入SRS'),
+              tooltip: '加入SRS',
               onPressed: _addToSrs,
             ),
           if (_vocab != null)
@@ -531,7 +613,7 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
             ),
         ],
       ),
-      body: _loading
+      body: _loading && _vocab == null
           ? const Center(child: CircularProgressIndicator())
           : _error != null
               ? Center(
@@ -554,7 +636,10 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
                     ]))
               : Column(
                   children: [
-                    Expanded(child: _buildContent(cs)),
+                    Expanded(child: RetainedDetailContent(
+                      loading: _loading,
+                      child: KeyedSubtree(key: ValueKey(_currentId), child: _buildContent(cs)),
+                    )),
 
                     if (!_showAnswer)
                       _ShowAnswerBar(
@@ -572,7 +657,7 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
                         child: Row(
                           children: [
                             TextButton.icon(
-                              onPressed: _hasPrev
+                              onPressed: !_loading && _hasPrev
                                   ? () => _goToWord(
                                       widget.wordIds![_currentIndex - 1])
                                   : null,
@@ -587,7 +672,7 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
                                     TextStyle(color: cs.outline, fontSize: 13)),
                             const Spacer(),
                             TextButton.icon(
-                              onPressed: _hasNext
+                              onPressed: !_loading && _hasNext
                                   ? () => _goToWord(
                                       widget.wordIds![_currentIndex + 1])
                                   : null,

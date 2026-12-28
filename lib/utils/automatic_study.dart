@@ -1,0 +1,170 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_tts/flutter_tts.dart';
+import 'package:flutter/widgets.dart';
+import 'package:go_router/go_router.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../config/app_config.dart';
+import '../models/models.dart';
+import '../services/api_service.dart';
+import '../widgets/furigana_text.dart' show stripFuriganaMarkup;
+import 'audio_manager.dart';
+import 'japanese_text_utils.dart';
+
+/// Keeps the original review order when vocabulary and grammar are mixed.
+class SrsStudySequence {
+  final List<SrsCardModel> cards;
+  final int index;
+  final bool automatic;
+  const SrsStudySequence(this.cards, this.index, {this.automatic = false});
+
+  void openNextRoute(BuildContext context, int target,
+      {required bool automatic}) {
+    final card = cards[target];
+    final path = card.content is VocabularyModel
+        ? '/vocabulary/${card.refId}'
+        : '/grammar/${card.refId}';
+    context.pushReplacement(path,
+        extra: SrsStudySequence(cards, target, automatic: automatic));
+  }
+}
+
+class StudyPlaybackSettings {
+  static const _key = 'study_playback_count';
+  static Future<int> read() async =>
+      ((await SharedPreferences.getInstance()).getInt(_key) ?? 1).clamp(1, 10);
+  static Future<void> save(int count) async {
+    await (await SharedPreferences.getInstance())
+        .setInt(_key, count.clamp(1, 10));
+  }
+}
+
+class StudySpeech {
+  final String text;
+  final String? url;
+  final bool chinese;
+  const StudySpeech(this.text, {this.url, this.chinese = false});
+}
+
+List<StudySpeech> vocabularySpeech(VocabularyModel word) => [
+      StudySpeech(ttsText(word.word, word.reading), url: word.audioUrl),
+      StudySpeech(word.meaningZh, chinese: true),
+      if (word.exampleSentences.isNotEmpty)
+        for (final example in word.exampleSentences) ...[
+          StudySpeech(
+            example.reading?.trim().isNotEmpty == true
+                ? example.reading!
+                : example.sentence,
+            url: example.audioUrl?.trim().isNotEmpty == true
+                ? example.audioUrl
+                : (identical(example, word.exampleSentences.first)
+                    ? word.exampleAudioUrl
+                    : null),
+          ),
+          StudySpeech(example.meaningZh ?? '', chinese: true),
+        ]
+      else ...[
+        StudySpeech(word.exampleSentence ?? '', url: word.exampleAudioUrl),
+        StudySpeech(word.exampleMeaningZh ?? '', chinese: true),
+      ],
+    ];
+
+List<StudySpeech> grammarSpeech(GrammarLessonModel lesson) => [
+      StudySpeech(stripFuriganaMarkup(lesson.pattern)),
+      StudySpeech(lesson.titleZh ?? '', chinese: true),
+      for (final example in lesson.examples) ...[
+        StudySpeech(
+          example.reading?.trim().isNotEmpty == true
+              ? example.reading!
+              : example.sentence,
+          url: example.audioUrl,
+        ),
+        StudySpeech(example.meaningZh, chinese: true),
+      ],
+    ];
+
+/// Runs one item at a time. A generation change cancels pending playback.
+class AutomaticStudyPlayer {
+  final AudioPlayer _audio = AudioPlayer();
+  final FlutterTts _tts = FlutterTts();
+  int _generation = 0;
+  bool _disposed = false;
+
+  Future<void> play(List<StudySpeech> items, int count) async {
+    final generation = ++_generation;
+    bool active() => !_disposed && generation == _generation;
+    for (var repeat = 0; repeat < count && active(); repeat++) {
+      for (final item in items) {
+        if (!active()) return;
+        if (item.text.trim().isEmpty && (item.url?.isEmpty ?? true)) continue;
+        var played = false;
+        final url = item.url;
+        if (!item.chinese && url != null && url.isNotEmpty) {
+          try {
+            await AudioManager.instance.requestPlay(_audio);
+            if (!active()) return;
+            final fullUrl =
+                url.startsWith('/') ? AppConfig.serverRoot + url : url;
+            if (fullUrl.startsWith(AppConfig.serverRoot)) {
+              final path = await apiService.downloadToTempFile(fullUrl);
+              if (!active()) return;
+              await _audio.setFilePath(path);
+            } else {
+              await _audio.setUrl(fullUrl);
+            }
+            if (!active()) return;
+            await _audio.play().timeout(const Duration(minutes: 3));
+            played = active();
+          } catch (_) {
+            await _audio.stop();
+          }
+        }
+        if (played || !active() || item.text.trim().isEmpty) continue;
+        try {
+          final language = item.chinese ? 'zh-CN' : 'ja-JP';
+          // Skip unavailable languages, including devices without Chinese TTS.
+          final available = Platform.isAndroid && item.chinese
+              ? await _tts.isLanguageInstalled(language)
+              : await _tts.isLanguageAvailable(language);
+          if (available != true || !active()) continue;
+          await AudioManager.instance.requestTts(_tts);
+          if (!active()) return;
+          await _tts.awaitSpeakCompletion(true);
+          await _tts.setLanguage(language);
+          await _tts.setSpeechRate(0.45);
+          if (!active()) return;
+          await _tts
+              .speak(item.chinese
+                  ? item.text
+                  : normalizeJapaneseTtsText(item.text))
+              .timeout(const Duration(minutes: 3));
+        } catch (_) {
+          // Continue with Japanese audio when the local TTS engine is absent.
+        }
+      }
+      if (active())
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+    }
+  }
+
+  Future<void> stop() async {
+    ++_generation;
+    if (_disposed) return;
+    try {
+      await _audio.stop();
+    } catch (_) {}
+    try {
+      await _tts.stop();
+    } catch (_) {}
+  }
+
+  void dispose() {
+    _disposed = true;
+    ++_generation;
+    _tts.stop();
+    _audio.dispose();
+  }
+}

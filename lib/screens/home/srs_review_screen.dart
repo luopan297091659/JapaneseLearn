@@ -7,7 +7,9 @@ import '../../utils/japanese_text_utils.dart';
 import '../../utils/tts_helper.dart';
 import '../../utils/verb_conjugation.dart';
 import '../../utils/audio_manager.dart';
+import '../../utils/automatic_study.dart';
 import '../../widgets/furigana_text.dart';
+import '../../widgets/automatic_study_button.dart';
 import '../../widgets/whiteboard_widget.dart';
 
 class SrsReviewScreen extends StatefulWidget {
@@ -25,6 +27,10 @@ class _SrsReviewScreenState extends State<SrsReviewScreen> {
   bool _loading = true;
   bool _loadError = false;
   bool _submitting = false;
+  bool _automatic = false;
+  int _automaticRun = 0;
+  int _listenStart = 0;
+  final _studyPlayer = AutomaticStudyPlayer();
   int _reviewed = 0;
   int _correct = 0;
   double _dragOffset = 0;
@@ -61,6 +67,8 @@ class _SrsReviewScreenState extends State<SrsReviewScreen> {
 
   @override
   void dispose() {
+    ++_automaticRun;
+    _studyPlayer.dispose();
     AudioManager.instance.stopAll();
     _tts?.stop();
     super.dispose();
@@ -68,7 +76,7 @@ class _SrsReviewScreenState extends State<SrsReviewScreen> {
 
   void _autoPlayCurrentCard() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || _automatic) return;
       final card = _currentCard;
       if (card == null) return;
       final content = card.content;
@@ -78,6 +86,38 @@ class _SrsReviewScreenState extends State<SrsReviewScreen> {
         _speakWord(content.pattern);
       }
     });
+  }
+
+  Future<void> _toggleAutomatic() async {
+    if (_automatic) {
+      ++_automaticRun;
+      await _studyPlayer.stop();
+      if (mounted) setState(() { _automatic = false; _current = _listenStart; });
+      return;
+    }
+    if (_submitting || _cards.isEmpty) return;
+    final run = ++_automaticRun;
+    _listenStart = _current;
+    setState(() => _automatic = true);
+    await AudioManager.instance.stopAll();
+    await _tts?.stop();
+    if (!mounted || run != _automaticRun) return;
+    final count = await StudyPlaybackSettings.read();
+    for (var i = _listenStart; i < _cards.length; i++) {
+      if (!mounted || run != _automaticRun) return;
+      final content = _cards[i].content;
+      setState(() => _current = i);
+      if (content is VocabularyModel) {
+        await _studyPlayer.play(vocabularySpeech(content), count);
+      } else if (content is GrammarLessonModel) {
+        await _studyPlayer.play(grammarSpeech(content), count);
+      }
+    }
+    if (!mounted || run != _automaticRun) return;
+    setState(() { _automatic = false; _current = _listenStart; });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('自动试听完成，已返回起始卡片，请手动评分')),
+    );
   }
 
   /// 获取或初始化 TTS 实例
@@ -92,11 +132,12 @@ class _SrsReviewScreenState extends State<SrsReviewScreen> {
   /// 朗读单词：系统音频优先，TTS兜底
   Future<void> _speakWord(String text,
       {String? audioUrl, bool slow = false}) async {
-    if (!mounted) return;
+    if (!mounted || _automatic) return;
     setState(() => _wordLoading = true);
     try {
       final tts = await _getOrInitTts();
       await tts.stop();
+      if (!mounted || _automatic) return;
       if (mounted) {
         setState(() {
           _wordLoading = false;
@@ -125,11 +166,12 @@ class _SrsReviewScreenState extends State<SrsReviewScreen> {
   /// 朗读例句
   Future<void> _speakExample(String text,
       {String? audioUrl, bool slow = false}) async {
-    if (!mounted) return;
+    if (!mounted || _automatic) return;
     setState(() => _exampleLoading = true);
     try {
       final tts = await _getOrInitTts();
       await tts.stop();
+      if (!mounted || _automatic) return;
       if (mounted) {
         setState(() {
           _exampleLoading = false;
@@ -182,7 +224,7 @@ class _SrsReviewScreenState extends State<SrsReviewScreen> {
   }
 
   Future<void> _submitReview(int quality) async {
-    if (_submitting || _current >= _cards.length) return;
+    if (_submitting || _automatic || _current >= _cards.length) return;
     setState(() => _submitting = true);
     final card = _cards[_current];
     if (quality >= 3) _correct++;
@@ -452,17 +494,25 @@ class _SrsReviewScreenState extends State<SrsReviewScreen> {
           onPressed: () => context.go(_backTarget),
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.draw_rounded),
-            tooltip: '白板',
-            onPressed: () =>
-                _showWhiteboard(cs, vocab: vocab, grammar: grammar),
+          AutomaticStudyButton(
+            active: _automatic,
+            onPressed: _submitting || !hasContent ? null : _toggleAutomatic,
           ),
           PopupMenuButton<String>(
+            enabled: !_automatic,
             onSelected: (v) {
+              if (v == 'detail' && hasContent) {
+                AudioManager.instance.stopAll();
+                _tts?.stop();
+                final path = vocab != null ? '/vocabulary/${card.refId}' : '/grammar/${card.refId}';
+                context.push(path, extra: SrsStudySequence(_cards, _current));
+              }
+              if (v == 'board') _showWhiteboard(cs, vocab: vocab, grammar: grammar);
               if (v == 'reset') _confirmResetSrs();
             },
             itemBuilder: (_) => [
+              if (hasContent) const PopupMenuItem(value: 'detail', child: Text('查看学习详情')),
+              if (hasContent) const PopupMenuItem(value: 'board', child: Text('白板')),
               const PopupMenuItem(value: 'reset', child: Text('清除所有SRS记录')),
             ],
           ),
@@ -546,10 +596,10 @@ class _SrsReviewScreenState extends State<SrsReviewScreen> {
             : null;
 
     return GestureDetector(
-      onHorizontalDragUpdate: _submitting
+      onHorizontalDragUpdate: _submitting || _automatic
           ? null
           : (details) => setState(() => _dragOffset += details.delta.dx),
-      onHorizontalDragEnd: _submitting
+      onHorizontalDragEnd: _submitting || _automatic
           ? null
           : (_) async {
               if (_dragOffset.abs() > screenWidth * 0.5) {

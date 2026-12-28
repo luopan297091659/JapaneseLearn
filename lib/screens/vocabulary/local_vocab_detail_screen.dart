@@ -476,6 +476,7 @@ class _LocalVocabDetailScreenState extends State<LocalVocabDetailScreen> {
           : card == null
               ? Center(child: Text(_error ?? '加载失败'))
               : ListView(
+                  key: ValueKey(card.id),
                   padding: const EdgeInsets.all(20),
                   children: [
                     Container(

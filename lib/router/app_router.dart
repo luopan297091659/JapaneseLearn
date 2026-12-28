@@ -1,4 +1,5 @@
 import 'dart:io';
+import '../utils/automatic_study.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -114,13 +115,19 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/vocabulary/:id',
-            builder: (_, state) {
-              final ids = state.extra as List<String>?;
+            pageBuilder: (_, state) {
+              final sequence = state.extra is SrsStudySequence ? state.extra as SrsStudySequence : null;
+              final ids = sequence?.cards.map((c) => c.refId).toList() ??
+                  (state.extra is List<String> ? state.extra as List<String> : null);
               final showAnswer = state.uri.queryParameters['showAnswer'] != '0';
-              return VocabularyDetailScreen(
+              final screen = VocabularyDetailScreen(
                   id: state.pathParameters['id']!,
                   wordIds: ids,
+                  sequence: sequence,
                   initialShowAnswer: showAnswer);
+              return sequence != null
+                  ? NoTransitionPage(key: state.pageKey, child: screen)
+                  : MaterialPage(key: state.pageKey, child: screen);
             },
           ),
           GoRoute(
@@ -133,10 +140,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/grammar/:id',
-            builder: (_, state) {
-              final ids = state.extra as List<String>?;
-              return GrammarDetailScreen(
-                  id: state.pathParameters['id']!, lessonIds: ids);
+            pageBuilder: (_, state) {
+              final sequence = state.extra is SrsStudySequence ? state.extra as SrsStudySequence : null;
+              final ids = sequence?.cards.map((c) => c.refId).toList() ??
+                  (state.extra is List<String> ? state.extra as List<String> : null);
+              final screen = GrammarDetailScreen(
+                  id: state.pathParameters['id']!, lessonIds: ids, sequence: sequence);
+              return sequence != null
+                  ? NoTransitionPage(key: state.pageKey, child: screen)
+                  : MaterialPage(key: state.pageKey, child: screen);
             },
           ),
           GoRoute(

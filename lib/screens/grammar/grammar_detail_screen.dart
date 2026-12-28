@@ -3,11 +3,14 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../utils/tts_helper.dart';
 import '../../utils/audio_manager.dart';
+import '../../utils/automatic_study.dart';
 import 'package:go_router/go_router.dart';
 import '../../services/api_service.dart';
 import '../../models/models.dart';
 import '../../widgets/report_dialog.dart';
 import '../../widgets/furigana_text.dart';
+import '../../widgets/retained_detail_content.dart';
+import '../../widgets/automatic_study_button.dart';
 
 // ─── 段落标题 ──────────────────────────────────────────────────────────────────
 class _SectionHeader extends StatelessWidget {
@@ -28,7 +31,8 @@ class _SectionHeader extends StatelessWidget {
 class GrammarDetailScreen extends StatefulWidget {
   final String id;
   final List<String>? lessonIds;
-  const GrammarDetailScreen({super.key, required this.id, this.lessonIds});
+  final SrsStudySequence? sequence;
+  const GrammarDetailScreen({super.key, required this.id, this.lessonIds, this.sequence});
   @override
   State<GrammarDetailScreen> createState() => _GrammarDetailScreenState();
 }
@@ -46,32 +50,78 @@ class _GrammarDetailScreenState extends State<GrammarDetailScreen> {
   bool _exampleLoading = false;
 
   late String _currentId;
+  final _studyPlayer = AutomaticStudyPlayer();
+  bool _automatic = false;
+  int _studyRun = 0;
+  int _loadVersion = 0;
+
+  Future<void> _toggleAutomatic() async {
+    if (_automatic) {
+      ++_studyRun;
+      _studyPlayer.stop();
+      setState(() => _automatic = false);
+    } else {
+      setState(() => _automatic = true);
+      await AudioManager.instance.stopAll();
+      if (!mounted || !_automatic) return;
+      _runAutomatic();
+    }
+  }
+
+  Future<void> _runAutomatic() async {
+    final lesson = _lesson;
+    if (!_automatic || _loading || lesson == null) return;
+    final run = ++_studyRun;
+    final count = await StudyPlaybackSettings.read();
+    if (!mounted || !_automatic || run != _studyRun) return;
+    await _studyPlayer.play(grammarSpeech(lesson), count);
+    if (!mounted || !_automatic || run != _studyRun) return;
+    if (_hasNext) {
+      _goToLesson(widget.lessonIds![_currentIndex + 1]);
+    } else {
+      setState(() => _automatic = false);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     _currentId = widget.id;
+    final initial = widget.sequence?.cards[widget.sequence!.index].content;
+    if (initial is GrammarLessonModel) {
+      _lesson = initial;
+      _loading = false;
+    }
+    _automatic = widget.sequence?.automatic ?? false;
     _screenOpenTime = DateTime.now();
     _initTts();
     _load();
   }
 
   // ── 上一个 / 下一个 ─────────────────────────────────────────────
-  int get _currentIndex => widget.lessonIds?.indexOf(_currentId) ?? -1;
+  int get _currentIndex => widget.sequence?.index ?? widget.lessonIds?.indexOf(_currentId) ?? -1;
   bool get _hasPrev => widget.lessonIds != null && _currentIndex > 0;
   bool get _hasNext => widget.lessonIds != null && _currentIndex >= 0 && _currentIndex < widget.lessonIds!.length - 1;
 
   void _goToLesson(String id) {
+    if (_loading) return;
+    ++_studyRun;
+    _studyPlayer.stop();
+    final sequence = widget.sequence;
+    if (sequence != null) {
+      final target = sequence.index + (_hasNext && widget.lessonIds![sequence.index + 1] == id ? 1 : -1);
+      sequence.openNextRoute(context, target, automatic: _automatic);
+      return;
+    }
     AudioManager.instance.stopAll();
     _tts.stop();
     _examplePlayer?.stop();
     setState(() {
-      _currentId = id;
       _loading = true;
       _playingExampleIdx = -1;
       _exampleLoading = false;
     });
-    _load();
+    _load(id);
   }
 
   Future<void> _initTts() async {
@@ -85,6 +135,7 @@ class _GrammarDetailScreenState extends State<GrammarDetailScreen> {
 
   /// 播放例句音频：有 audio_url 用 just_audio，否则回退到 TTS
   Future<void> _playExampleAudio(int idx, String text, String? audioUrl, {bool slow = false}) async {
+    if (_automatic) return;
     if (mounted) setState(() { _playingExampleIdx = idx; _exampleLoading = true; });
     try {
       await AudioManager.instance.requestTts(_tts);
@@ -107,6 +158,9 @@ class _GrammarDetailScreenState extends State<GrammarDetailScreen> {
 
   @override
   void dispose() {
+    _automatic = false;
+    ++_studyRun;
+    _studyPlayer.dispose();
     final dur = DateTime.now().difference(_screenOpenTime).inSeconds;
     if (_lesson != null && dur > 2) {
       apiService.logActivity(activityType: 'grammar', refId: _currentId, durationSeconds: dur);
@@ -118,16 +172,29 @@ class _GrammarDetailScreenState extends State<GrammarDetailScreen> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load([String? target]) async {
+    final version = ++_loadVersion;
+    final id = target ?? _currentId;
     try {
-      final lesson = await apiService.getGrammarLesson(_currentId);
-      setState(() { _lesson = lesson; _loading = false; });
+      final lesson = await apiService.getGrammarLesson(id);
+      if (!mounted || version != _loadVersion) return;
+      setState(() { _currentId = id; _lesson = lesson; _loading = false; });
+      if (_automatic) _runAutomatic();
       // 后台预缓存所有例句音频
       final audioUrls = lesson.examples
           .where((e) => e.audioUrl != null && e.audioUrl!.isNotEmpty)
           .map((e) => e.audioUrl!);
       TtsHelper.precacheAudioUrls(audioUrls);
-    } catch (_) { setState(() => _loading = false); }
+    } catch (_) {
+      if (mounted && version == _loadVersion) {
+        setState(() { _loading = false; _automatic = false; });
+        if (_lesson != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('切换失败，请重试')),
+          );
+        }
+      }
+    }
   }
 
   String _plainGrammarText(String text) => stripFuriganaMarkup(text);
@@ -156,6 +223,10 @@ class _GrammarDetailScreenState extends State<GrammarDetailScreen> {
           onPressed: () => context.canPop() ? context.pop() : context.go('/grammar'),
         ),
         actions: [
+          AutomaticStudyButton(
+            active: _automatic,
+            onPressed: _lesson == null || _loading ? null : _toggleAutomatic,
+          ),
           if (_lesson != null)
             IconButton(
               tooltip: '问题反馈',
@@ -171,14 +242,17 @@ class _GrammarDetailScreenState extends State<GrammarDetailScreen> {
             ),
         ],
       ),
-      body: _loading
+      body: _loading && lesson == null
           ? const Center(child: CircularProgressIndicator())
           : _lesson == null
               ? const Center(child: Text('加载失败'))
               : Column(
                   children: [
                     Expanded(
-                      child: ListView(
+                      child: RetainedDetailContent(
+                        loading: _loading,
+                        child: ListView(
+                  key: ValueKey(_currentId),
                   padding: const EdgeInsets.all(16),
                   children: [
                     // Pattern header
@@ -335,7 +409,7 @@ class _GrammarDetailScreenState extends State<GrammarDetailScreen> {
                     }),
                     const SizedBox(height: 8),
                   ],
-                ),
+                )),
                     ),
                     // ── 上一个 / 下一个 导航栏 ────────────────────
                     if (widget.lessonIds != null && widget.lessonIds!.length > 1)
@@ -347,7 +421,7 @@ class _GrammarDetailScreenState extends State<GrammarDetailScreen> {
                         child: Row(
                           children: [
                             TextButton.icon(
-                              onPressed: _hasPrev
+                              onPressed: !_loading && _hasPrev
                                   ? () => _goToLesson(widget.lessonIds![_currentIndex - 1])
                                   : null,
                               icon: const Icon(Icons.arrow_back_ios_rounded, size: 16),
@@ -358,7 +432,7 @@ class _GrammarDetailScreenState extends State<GrammarDetailScreen> {
                                 style: TextStyle(color: cs.outline, fontSize: 13)),
                             const Spacer(),
                             TextButton.icon(
-                              onPressed: _hasNext
+                              onPressed: !_loading && _hasNext
                                   ? () => _goToLesson(widget.lessonIds![_currentIndex + 1])
                                   : null,
                               icon: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
