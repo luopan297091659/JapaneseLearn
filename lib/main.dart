@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'config/top_bar_sizes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -143,7 +144,11 @@ class AppTheme {
       brightness: Brightness.light,
     ),
     fontFamily: 'NotoSansJP',
-    appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
+    appBarTheme: const AppBarTheme(
+      centerTitle: true,
+      elevation: 0,
+      toolbarHeight: TopBarSizes.standard,
+    ),
     cardTheme: CardThemeData(
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -178,7 +183,11 @@ class AppTheme {
     ),
     scaffoldBackgroundColor: const Color(0xFF1C1B1F),
     fontFamily: 'NotoSansJP',
-    appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
+    appBarTheme: const AppBarTheme(
+      centerTitle: true,
+      elevation: 0,
+      toolbarHeight: TopBarSizes.standard,
+    ),
     cardTheme: CardThemeData(
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -205,7 +214,11 @@ class AppTheme {
       onSurface: const Color(0xFF0F2940),
     ),
     fontFamily: 'NotoSansJP',
-    appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
+    appBarTheme: const AppBarTheme(
+      centerTitle: true,
+      elevation: 0,
+      toolbarHeight: TopBarSizes.standard,
+    ),
     cardTheme: CardThemeData(
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -243,7 +256,11 @@ class AppTheme {
     ),
     scaffoldBackgroundColor: const Color(0xFF151B2E),
     fontFamily: 'NotoSansJP',
-    appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
+    appBarTheme: const AppBarTheme(
+      centerTitle: true,
+      elevation: 0,
+      toolbarHeight: TopBarSizes.standard,
+    ),
     cardTheme: CardThemeData(
       elevation: 2,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -275,7 +292,11 @@ class AppTheme {
     ),
     scaffoldBackgroundColor: const Color(0xFFFFF8F5),
     fontFamily: 'NotoSansJP',
-    appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
+    appBarTheme: const AppBarTheme(
+      centerTitle: true,
+      elevation: 0,
+      toolbarHeight: TopBarSizes.standard,
+    ),
     cardTheme: CardThemeData(
       elevation: 2,
       color: Colors.white,
@@ -322,7 +343,11 @@ class AppTheme {
     ),
     scaffoldBackgroundColor: const Color(0xFF1F171B),
     fontFamily: 'NotoSansJP',
-    appBarTheme: const AppBarTheme(centerTitle: true, elevation: 0),
+    appBarTheme: const AppBarTheme(
+      centerTitle: true,
+      elevation: 0,
+      toolbarHeight: TopBarSizes.standard,
+    ),
     cardTheme: CardThemeData(
       elevation: 2,
       color: const Color(0xFF302329),

@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		B20000000000000000000001 /* KotabiSceneDelegate.m in Sources */ = {isa = PBXBuildFile; fileRef = B20000000000000000000002 /* KotabiSceneDelegate.m */; };
 		A10000000000000000000001 /* KotabiWordWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000003 /* KotabiWordWidget.swift */; };
 		A10000000000000000000002 /* KotabiWordWidget.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000006 /* KotabiWordWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, CodeSignOnCopy, ); }; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
@@ -60,6 +61,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		B20000000000000000000002 /* KotabiSceneDelegate.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = KotabiSceneDelegate.m; sourceTree = "<group>"; };
+		B20000000000000000000003 /* KotabiSceneDelegate.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = KotabiSceneDelegate.h; sourceTree = "<group>"; };
 		A10000000000000000000003 /* KotabiWordWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KotabiWordWidget.swift; sourceTree = "<group>"; };
 		A10000000000000000000004 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A10000000000000000000005 /* KotabiWordWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = KotabiWordWidget.entitlements; sourceTree = "<group>"; };
@@ -161,6 +164,8 @@
 				1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */,
 				1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */,
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
+				B20000000000000000000002 /* KotabiSceneDelegate.m */,
+				B20000000000000000000003 /* KotabiSceneDelegate.h */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 			);
 			path = Runner;
@@ -245,6 +250,11 @@
 					97C146ED1CF9000F007C117D = {
 						CreatedOnToolsVersion = 7.3.1;
 						LastSwiftMigration = 1100;
+						SystemCapabilities = {
+							com.apple.BackgroundModes = {
+								enabled = 1;
+							};
+						};
 					};
 				};
 			};
@@ -352,6 +362,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
+				B20000000000000000000001 /* KotabiSceneDelegate.m in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -11,6 +11,7 @@ import '../../utils/japanese_text_utils.dart';
 import '../../utils/tts_helper.dart';
 import '../../utils/audio_manager.dart';
 import '../../utils/automatic_study.dart';
+import '../../services/study_background_service.dart';
 import '../../widgets/furigana_text.dart';
 import '../../widgets/retained_detail_content.dart';
 import '../../widgets/automatic_study_button.dart';
@@ -63,16 +64,29 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
   bool _examplePlaying = false;
   bool _wordLoading = false;
   bool _exampleLoading = false;
-  final _studyPlayer = AutomaticStudyPlayer();
+  final _studyPlayer = StudyBackgroundPlayer();
   bool _automatic = false;
   int _studyRun = 0;
+  int? _runningStudy;
+  int _lastStudyOffset = 0;
+  String? _studyTitle;
   int _loadVersion = 0;
 
   Future<void> _toggleAutomatic() async {
     if (_automatic) {
       ++_studyRun;
-      _studyPlayer.stop();
+      _runningStudy = null;
+      final stop = _studyPlayer.stop();
       setState(() => _automatic = false);
+      await stop;
+      if (!mounted || _automatic) return;
+      final sequence = widget.sequence;
+      if (sequence != null && _lastStudyOffset > 0) {
+        sequence.openNextRoute(context, sequence.index + _lastStudyOffset,
+            automatic: false);
+        return;
+      }
+      _loadSrsCard();
     } else {
       setState(() {
         _automatic = true;
@@ -87,16 +101,52 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
 
   Future<void> _runAutomatic() async {
     final word = _vocab;
-    if (!_automatic || _loading || word == null) return;
+    if (!_automatic || _loading || word == null || _runningStudy != null) return;
     final run = ++_studyRun;
+    _runningStudy = run;
     final count = await StudyPlaybackSettings.read();
     if (!mounted || !_automatic || run != _studyRun) return;
-    await _studyPlayer.play(vocabularySpeech(word), count);
+    final sequence = widget.sequence;
+    _lastStudyOffset = 0;
+    final ids = widget.wordIds;
+    final entries = sequence != null
+        ? sequence.cards.skip(sequence.index).map(StudyQueueEntry.card).toList()
+        : ids != null && _currentIndex >= 0
+            ? ids.skip(_currentIndex).map((id) => StudyQueueEntry.vocabulary(
+                id, cached: id == _currentId ? word : null)).toList()
+            : [StudyQueueEntry.vocabulary(_currentId, cached: word)];
+    final completed = await _studyPlayer.play(entries, count, onTrack: (index, content) {
+      if (!mounted || !_automatic || run != _studyRun) return;
+      _lastStudyOffset = index;
+      if (sequence != null) {
+        setState(() => _studyTitle = content is VocabularyModel
+            ? content.word
+            : content is GrammarLessonModel ? content.title : null);
+        return;
+      }
+      if (content is VocabularyModel) {
+        setState(() {
+          _currentId = content.id;
+          _vocab = content;
+          _showAnswer = true;
+          _srsCardId = null;
+          _addedToSrs = false;
+        });
+      }
+    });
+    if (_runningStudy == run) _runningStudy = null;
     if (!mounted || !_automatic || run != _studyRun) return;
-    if (_hasNext) {
-      _goToWord(widget.wordIds![_currentIndex + 1]);
-    } else {
-      setState(() => _automatic = false);
+    setState(() => _automatic = false);
+    if (sequence != null && _lastStudyOffset > 0) {
+      sequence.openNextRoute(context, sequence.index + _lastStudyOffset,
+          automatic: false);
+      return;
+    }
+    _loadSrsCard();
+    if (!completed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('自动学习播放已停止')),
+      );
     }
   }
   late final DateTime _screenOpenTime;
@@ -380,7 +430,7 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
     final id = target ?? _currentId;
     try {
       final vocab = await apiService.getVocabularyById(id);
-      if (!mounted || version != _loadVersion) return;
+      if (!mounted || version != _loadVersion || (target == null && _currentId != id)) return;
       if (mounted) {
         setState(() {
           _currentId = id;
@@ -537,6 +587,7 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
   void _goToWord(String id) {
     if (_loading) return;
     ++_studyRun;
+    _runningStudy = null;
     _studyPlayer.stop();
     final sequence = widget.sequence;
     if (sequence != null) {
@@ -563,6 +614,9 @@ class _VocabularyDetailScreenState extends State<VocabularyDetailScreen> {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
+        title: _automatic && _studyTitle != null
+            ? Text(_studyTitle!, overflow: TextOverflow.ellipsis)
+            : null,
         automaticallyImplyLeading: false,
         leading: IconButton(
           tooltip: '返回',

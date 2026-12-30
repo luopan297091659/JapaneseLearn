@@ -93,6 +93,19 @@ class AutomaticStudyPlayer {
   int _generation = 0;
   bool _disposed = false;
 
+  Future<void> prepareBackground() async {
+    if (Platform.isIOS) {
+      // Keep TTS on the same playback session as the background audio player.
+      await _tts.setIosAudioCategory(
+        IosTextToSpeechAudioCategory.playback,
+        const [],
+        IosTextToSpeechAudioMode.spokenAudio,
+      );
+      await _tts.autoStopSharedSession(false);
+    }
+    await _tts.setVolume(1.0);
+  }
+
   Future<void> play(List<StudySpeech> items, int count) async {
     final generation = ++_generation;
     bool active() => !_disposed && generation == _generation;
@@ -145,8 +158,9 @@ class AutomaticStudyPlayer {
           // Continue with Japanese audio when the local TTS engine is absent.
         }
       }
-      if (active())
+      if (active()) {
         await Future<void>.delayed(const Duration(milliseconds: 700));
+      }
     }
   }
 
@@ -161,10 +175,18 @@ class AutomaticStudyPlayer {
     } catch (_) {}
   }
 
-  void dispose() {
+  Future<void> dispose() async {
+    await stop();
+    try {
+      await _tts.awaitSpeakCompletion(false);
+    } catch (_) {}
+    if (Platform.isIOS) {
+      try {
+        await _tts.autoStopSharedSession(true);
+      } catch (_) {}
+    }
     _disposed = true;
     ++_generation;
-    _tts.stop();
-    _audio.dispose();
+    await _audio.dispose();
   }
 }

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import '../../services/membership_service.dart';
 import '../../services/guest_service.dart';
 import '../../config/app_config.dart';
+import '../../config/top_bar_sizes.dart';
 import '../../providers/app_appearance_provider.dart';
 import '../../widgets/mode_background.dart';
 import '../../widgets/sakura_fall_overlay.dart';
@@ -216,7 +217,7 @@ class _StudyTabState extends State<StudyTab> {
     return Scaffold(
       backgroundColor: cs.surfaceContainerLowest,
       appBar: AppBar(
-        toolbarHeight: 120,
+        toolbarHeight: TopBarSizes.mainTab,
         title: const Text('学习', style: TextStyle(fontWeight: FontWeight.w800)),
         flexibleSpace: Container(
           decoration: BoxDecoration(

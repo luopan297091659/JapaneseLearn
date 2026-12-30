@@ -8,6 +8,7 @@ import '../../utils/tts_helper.dart';
 import '../../utils/verb_conjugation.dart';
 import '../../utils/audio_manager.dart';
 import '../../utils/automatic_study.dart';
+import '../../services/study_background_service.dart';
 import '../../widgets/furigana_text.dart';
 import '../../widgets/automatic_study_button.dart';
 import '../../widgets/whiteboard_widget.dart';
@@ -30,7 +31,7 @@ class _SrsReviewScreenState extends State<SrsReviewScreen> {
   bool _automatic = false;
   int _automaticRun = 0;
   int _listenStart = 0;
-  final _studyPlayer = AutomaticStudyPlayer();
+  final _studyPlayer = StudyBackgroundPlayer();
   int _reviewed = 0;
   int _correct = 0;
   double _dragOffset = 0;
@@ -103,21 +104,23 @@ class _SrsReviewScreenState extends State<SrsReviewScreen> {
     await _tts?.stop();
     if (!mounted || run != _automaticRun) return;
     final count = await StudyPlaybackSettings.read();
-    for (var i = _listenStart; i < _cards.length; i++) {
-      if (!mounted || run != _automaticRun) return;
-      final content = _cards[i].content;
-      setState(() => _current = i);
-      if (content is VocabularyModel) {
-        await _studyPlayer.play(vocabularySpeech(content), count);
-      } else if (content is GrammarLessonModel) {
-        await _studyPlayer.play(grammarSpeech(content), count);
-      }
-    }
+    final start = _listenStart;
+    final completed = await _studyPlayer.play(
+      _cards.skip(start).map(StudyQueueEntry.card).toList(),
+      count,
+      onTrack: (index, _) {
+        if (mounted && run == _automaticRun) {
+          setState(() => _current = start + index);
+        }
+      },
+    );
     if (!mounted || run != _automaticRun) return;
     setState(() { _automatic = false; _current = _listenStart; });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('自动试听完成，已返回起始卡片，请手动评分')),
-    );
+    if (completed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('自动试听完成，已返回起始卡片，请手动评分')),
+      );
+    }
   }
 
   /// 获取或初始化 TTS 实例

@@ -16,6 +16,17 @@ class WordWidgetService {
   static const MethodChannel _channel = MethodChannel('kotabi/word_widget');
   static const String _cacheKey = 'word_widget_payload_v1';
 
+  void setDeepLinkListener(void Function()? listener) {
+    if (!Platform.isIOS) return;
+    _channel.setMethodCallHandler(listener == null
+        ? null
+        : (call) async {
+            if (call.method == 'widgetDeepLinkAvailable') {
+              listener();
+            }
+          });
+  }
+
   Future<void> sync({
     required VocabularyModel? word,
     required bool checkedInToday,

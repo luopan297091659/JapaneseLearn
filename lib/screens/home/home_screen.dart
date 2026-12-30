@@ -20,6 +20,7 @@ import '../../utils/version_utils.dart';
 import '../../utils/tts_helper.dart';
 import '../../widgets/furigana_text.dart';
 import '../../config/app_config.dart';
+import '../../config/top_bar_sizes.dart';
 import '../../providers/app_appearance_provider.dart';
 import '../../widgets/mode_background.dart';
 import '../../widgets/sakura_fall_overlay.dart';
@@ -275,6 +276,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    WordWidgetService.instance.setDeepLinkListener(_handleWidgetDeepLink);
     _loadCachedUser();
     _loadFavFeatures();
     _loadFeatureToggles();
@@ -395,6 +397,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    WordWidgetService.instance.setDeepLinkListener(null);
     super.dispose();
   }
 
@@ -1284,8 +1287,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ? const [Color(0xFFD85F87), Color(0xFFF4B8C8)]
         : [cs.primary, cs.secondary];
     return SliverAppBar(
-      expandedHeight: 120,
-      toolbarHeight: 120,
+      expandedHeight: TopBarSizes.home,
+      toolbarHeight: TopBarSizes.home,
       floating: false,
       pinned: true,
       backgroundColor: cs.primary,
@@ -1427,7 +1430,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           ),
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 64, 10),
+              padding: const EdgeInsets.fromLTRB(20, 2, 64, 4),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -1447,10 +1450,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 4),
                   // 统计数据行（紧凑）
                   if (!isGuestMode)
-                    Wrap(spacing: 8, runSpacing: 4, children: [
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Wrap(spacing: 6, children: [
                       _StatBadge(
                           icon: Icons.star,
                           color: Colors.amber,
@@ -1503,7 +1508,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           ]),
                         ),
                       ),
-                    ]),
+                      ]),
+                    ),
                 ],
               ),
             ),
