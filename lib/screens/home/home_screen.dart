@@ -24,6 +24,7 @@ import '../../config/top_bar_sizes.dart';
 import '../../providers/app_appearance_provider.dart';
 import '../../widgets/mode_background.dart';
 import '../../widgets/sakura_fall_overlay.dart';
+import 'home_header_stats.dart';
 
 // ── 首页功能 ID → 分级 tier ID 映射 ──
 const _featureTierMap = <String, String>{
@@ -1436,79 +1437,42 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   // 问候 + 用户名
-                  Text(
-                    isGuestMode
-                        ? '${_greeting()}　ゲストさん'
-                        : _user != null
-                            ? '${_greeting()}　${_user!.username}さん'
-                            : '${_greeting()}　学生',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
+                  Expanded(
+                    flex: 2,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          isGuestMode
+                              ? '${_greeting()}　ゲストさん'
+                              : _user != null
+                                  ? '${_greeting()}　${_user!.username}さん'
+                                  : '${_greeting()}　学生',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w500,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 4),
                   // 统计数据行（紧凑）
                   if (!isGuestMode)
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Wrap(spacing: 6, children: [
-                      _StatBadge(
-                          icon: Icons.star,
-                          color: Colors.amber,
-                          label: _user?.level ?? 'N5'),
-                      _StatBadge(
-                          icon: Icons.diamond_rounded,
-                          color: Colors.amberAccent,
-                          label: '${totalXp}XP'),
-                      _StatBadge(
-                          icon: Icons.trending_up_rounded,
-                          color: Colors.greenAccent,
-                          label: '+$todayXp'),
-                      GestureDetector(
-                        onTap: _showCheckinCalendar,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: _checkedInToday
-                                ? const Color(0xFF4CAF50).withValues(alpha: 0.5)
-                                : const Color(0xFFFF6B6B)
-                                    .withValues(alpha: 0.55),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: _checkedInToday
-                                  ? const Color(0xFF81C784)
-                                      .withValues(alpha: 0.6)
-                                  : const Color(0xFFFF8A80)
-                                      .withValues(alpha: 0.6),
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(
-                              _checkedInToday
-                                  ? Icons.check_circle_rounded
-                                  : Icons.radio_button_unchecked_rounded,
-                              size: 13,
-                              color: Colors.white,
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              _checkedInToday ? '已签到' : '未签到',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ]),
-                        ),
+                    Expanded(
+                      flex: 3,
+                      child: HomeHeaderStats(
+                        level: _user?.level ?? 'N5',
+                        totalXp: totalXp,
+                        todayXp: todayXp,
+                        checkedIn: _checkedInToday,
+                        onCheckin: _showCheckinCalendar,
                       ),
-                      ]),
                     ),
                 ],
               ),
@@ -1569,32 +1533,6 @@ class _WordOfDayShimmer extends StatelessWidget {
         color: cs.onSurface.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(radius),
       ),
-    );
-  }
-}
-
-// ─── Stat Badge ──────────────────────────────────────────────────────────────
-
-class _StatBadge extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String label;
-  const _StatBadge(
-      {required this.icon, required this.color, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.18),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icon, size: 13, color: color),
-        const SizedBox(width: 4),
-        Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
-      ]),
     );
   }
 }

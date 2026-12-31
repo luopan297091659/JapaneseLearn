@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -88,10 +89,62 @@ List<StudySpeech> grammarSpeech(GrammarLessonModel lesson) => [
 
 /// Runs one item at a time. A generation change cancels pending playback.
 class AutomaticStudyPlayer {
+  static const _iosSpeech = MethodChannel('kotabi/study_speech');
   final AudioPlayer _audio = AudioPlayer();
   final FlutterTts _tts = FlutterTts();
+  final Map<(String, String), String> _renderedSpeech = {};
   int _generation = 0;
   bool _disposed = false;
+  bool _rendering = false;
+
+  Future<bool> _playRenderedIos(
+      String text, String language, bool Function() active) async {
+    final key = (language, text);
+    String? path = _renderedSpeech[key];
+    try {
+      if (path == null) {
+        _rendering = true;
+        try {
+          path = await _iosSpeech.invokeMethod<String>('render', {
+            'text': text,
+            'language': language,
+          }).timeout(const Duration(minutes: 2));
+        } finally {
+          _rendering = false;
+        }
+        if (path == null) return false;
+        if (!active()) {
+          await _deleteSpeechFile(path);
+          return false;
+        }
+        _renderedSpeech[key] = path;
+        if (_renderedSpeech.length > 64) {
+          final oldest = _renderedSpeech.keys.first;
+          final oldPath = _renderedSpeech.remove(oldest);
+          if (oldPath != null) await _deleteSpeechFile(oldPath);
+        }
+      }
+      if (!active()) return false;
+      await AudioManager.instance.requestPlay(_audio);
+      if (!active()) return false;
+      await _audio.setFilePath(path);
+      if (!active()) return false;
+      await _audio.play().timeout(const Duration(minutes: 3));
+      return active();
+    } catch (error) {
+      debugPrint('iOS study speech playback failed: $error');
+      if (_rendering || error is TimeoutException) {
+        try { await _iosSpeech.invokeMethod<void>('cancel'); } catch (_) {}
+      }
+      return false;
+    } finally {
+      try { await _audio.stop(); } catch (_) {}
+    }
+  }
+
+  Future<void> _deleteSpeechFile(String path) async {
+    try { await File(path).delete(); } catch (_) {}
+  }
 
   Future<void> prepareBackground() async {
     if (Platform.isIOS) {
@@ -131,11 +184,22 @@ class AutomaticStudyPlayer {
             if (!active()) return;
             await _audio.play().timeout(const Duration(minutes: 3));
             played = active();
+            await _audio.stop();
           } catch (_) {
             await _audio.stop();
           }
         }
         if (played || !active() || item.text.trim().isEmpty) continue;
+        if (Platform.isIOS) {
+          final text = item.chinese
+              ? item.text
+              : normalizeJapaneseTtsText(item.text);
+          if (await _playRenderedIos(
+              text, item.chinese ? 'zh-CN' : 'ja-JP', active)) {
+            continue;
+          }
+          if (!active()) return;
+        }
         try {
           final language = item.chinese ? 'zh-CN' : 'ja-JP';
           // Skip unavailable languages, including devices without Chinese TTS.
@@ -167,6 +231,9 @@ class AutomaticStudyPlayer {
   Future<void> stop() async {
     ++_generation;
     if (_disposed) return;
+    if (Platform.isIOS && _rendering) {
+      try { await _iosSpeech.invokeMethod<void>('cancel'); } catch (_) {}
+    }
     try {
       await _audio.stop();
     } catch (_) {}
@@ -188,5 +255,9 @@ class AutomaticStudyPlayer {
     _disposed = true;
     ++_generation;
     await _audio.dispose();
+    for (final path in _renderedSpeech.values) {
+      await _deleteSpeechFile(path);
+    }
+    _renderedSpeech.clear();
   }
 }

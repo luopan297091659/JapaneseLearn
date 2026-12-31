@@ -6,6 +6,7 @@ import UserNotifications
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var widgetChannel: FlutterMethodChannel?
+  private let studySpeechRenderer = StudySpeechRenderer()
 
   override func application(
     _ application: UIApplication,
@@ -23,6 +24,17 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let speechChannel = FlutterMethodChannel(
+      name: "kotabi/study_speech",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    speechChannel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(FlutterError(code: "unavailable", message: "Speech renderer unavailable", details: nil))
+        return
+      }
+      self.studySpeechRenderer.handle(call, result: result)
+    }
     let channel = FlutterMethodChannel(
       name: "kotabi/word_widget",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
